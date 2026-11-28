@@ -24,12 +24,14 @@ function memoryLauncher(options = {}) {
   };
 }
 
-function forkLauncher() {
+// entry/args: the real agent's harness (agent-main-entry.js) forks with its own mode flag;
+// the default stays the fake agent every earlier suite uses.
+function forkLauncher(entry = ENTRY, args = []) {
   const children = [];
   return {
     children,
     async start() {
-      const child = fork(ENTRY, [], { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+      const child = fork(entry, args, { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
       children.push(child);
       return { transport: nodeIpcTransport(child), kill: () => child.kill() };
     },

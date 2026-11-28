@@ -191,3 +191,12 @@ test('legacy: with no adapter the transitional accessors answer nothing', async 
   assert.deepEqual(seen, []); // nothing to send again
   await m.shell.stop();
 });
+
+test('legacy: the port\'s Rect zones reach the watcher as {width,height}', async () => {
+  const seen = [];
+  const m = makeShell({ adapter: { setZones: (r) => seen.push(r) } });
+  await m.shell.start();
+  m.shell.overlay.zones({ rects: [{ x: 1, y: 2, w: 3, h: 4 }], dpr: 2 });
+  assert.deepEqual(seen, [[{ x: 1, y: 2, width: 3, height: 4 }]]);
+  await m.shell.stop();
+});

@@ -37,6 +37,9 @@ function createOverlayController({
   onResize = () => {}, onRearm = () => {},
   settleMs = 60, confirmTimeoutMs = 1500, raiseRepeatMs = 400,
   defer = (fn) => setImmediate(fn),
+  // The port's observe.pointer is global DIP; LegacyShell still publishes overlay-local.
+  // 'global' localises against the confirmed bounds before feeding the input strategy.
+  pointerSpace = 'local',
 }) {
   let win = null;
   let strategy = null;
@@ -149,7 +152,9 @@ function createOverlayController({
     if (!alive()) return;
     const list = Array.isArray(rects) ? rects : [];
     strategy?.set(list, dpr);
-    shell.overlay.zones({ rects: list, dpr });
+    // The renderer's rectangles are Electron-shaped ({width,height}); the port speaks Rect ({w,h}).
+    // The input strategies keep the renderer's shape; only the shell call is translated.
+    shell.overlay.zones({ rects: list.map(toDip), dpr });
   };
 
   // The window's frame hints reset the input region on every bounds, state and theme change
@@ -211,7 +216,13 @@ function createOverlayController({
       offs.push(() => nativeTheme.removeListener?.('updated', again));
     }
     offs.push(shell.observe.frames.subscribe(onFrame));
-    offs.push(shell.observe.pointer.subscribe((p) => strategy?.pointer?.(p)));
+    offs.push(shell.observe.pointer.subscribe((p) => {
+      if (!strategy?.pointer) return;
+      if (pointerSpace !== 'global') return strategy.pointer(p);
+      const b = bounds();
+      if (!b) return;
+      strategy.pointer({ x: p.x - b.x, y: p.y - b.y });
+    }));
 
     win.loadURL(url);
     // Always shown: put away, she's still there as her biochip in the corner. Sized again first:

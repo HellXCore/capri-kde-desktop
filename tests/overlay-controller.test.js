@@ -159,7 +159,9 @@ test('xshape (bounding fallback): the shape is the zones in whole pixels; empty 
   assert.deepEqual(m.fw().last('setShape').args[0], OFFSCREEN); // before anything is drawn
   m.ctl.setZones({ rects: [{ x: 10.4, y: 20.6, width: 30.5, height: 40.5 }, { x: 0, y: 0, width: 0, height: 10 }], dpr: 2 });
   assert.deepEqual(m.fw().last('setShape').args[0], [{ x: 10, y: 21, width: 31, height: 41 }]);
-  assert.ok(m.fake.journal.some((c) => c.op === 'overlay.zones')); // the shell is told too
+  // the shell is told too, in the port's Rect shape (not the renderer's width/height)
+  const told = m.fake.journal.filter((c) => c.op === 'overlay.zones').at(-1);
+  assert.deepEqual(told.args[0], { rects: [{ x: 10.4, y: 20.6, w: 30.5, h: 40.5 }, { x: 0, y: 0, w: 0, h: 10 }], dpr: 2 });
   m.ctl.setZones({ rects: [], dpr: 1 });
   assert.deepEqual(m.fw().last('setShape').args[0], OFFSCREEN);
 });

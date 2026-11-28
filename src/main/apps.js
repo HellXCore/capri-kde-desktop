@@ -3,19 +3,22 @@
 // Closing an app when you ask her to (chat.js), after you've confirmed with a click. The apps with
 // a window, by name; closing one the way its own close button does (it can still ask you to save),
 // and only if you ask again, forcing it. KDE on Wayland (the windows KWin reports: linux/apps-linux.js).
+// The window source and the close command come from the DesktopShell port (os.windows /
+// control.closeApps), so this works against LegacyShell and the Platform Agent alike.
 
-// [{ name, process, ids }]: one per program with a window open. `watch`: the adapter's windows.
-async function list({ watch = null } = {}) {
-  return require('./linux/apps-linux').list({ watch });
+// [{ name, process, label, ids }]: one per program with a window open, from the shell.
+async function list({ shell = null } = {}) {
+  if (!shell) return [];
+  return shell.os.windows().catch(() => []);
 }
 
 const simple = (text) => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 // The open app that `wanted` names, by its name or its description ("am music", "YouTube Music").
-async function find(wanted, { watch = null } = {}) {
+async function find(wanted, { shell = null } = {}) {
   const key = simple(wanted);
   if (key.length < 2) return null;
-  const apps = await list({ watch });
+  const apps = await list({ shell });
   const score = (app) => {
     const names = [simple(app.name), simple(app.label)].filter(Boolean);
     if (names.includes(key)) return 3;
@@ -30,8 +33,9 @@ async function find(wanted, { watch = null } = {}) {
 // Closes it like its close button would; `force` ends it outright (unsaved work is lost).
 // Resolves with what's left: { running } (true when it stayed open, or hid in the tray), and
 // { unsupported } where she can't close apps. Redirected to apps-linux method
-async function close(name, { force = false, watch = null } = {}) {
-  return require('./linux/apps-linux').close(name, { force, watch });
+async function close(name, { force = false, shell = null } = {}) {
+  if (!shell) return { running: false };
+  return shell.control.closeApps([name], { force });
 }
 
 module.exports = { list, find, close};

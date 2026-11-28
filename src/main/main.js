@@ -26,6 +26,9 @@ const { createInputRegion: createXShape } = require('./linux/x11-input');
 const { availability, rendererCaps } = require('./core/availability');
 const { createCapabilities } = require('./capabilities');
 const { detectEnv, ozonePlatform } = require('./core/env');
+// Default stays LegacyShell (behaviour unchanged);
+// CAPRI_AGENT=1 selects the Platform Agent for the soak/bench gate.
+const USE_AGENT = process.env.CAPRI_AGENT === '1';
 const { createSettingsWindow } = require('./settings-window');
 const { settingsView } = require('./settings-view');
 const { startUpdates, isReleasePage } = require('./updates');
@@ -208,30 +211,48 @@ const features = () => availability(desktopShell.caps(), desktopShell.health.las
 // adapters, the input policy, the screenshot stack and Ctrl+Alt+C are LegacyShell's. Main wires the
 // dependencies (the window does not exist yet: the shell's overlay port reads it lazily).
 function createOverlay() {
-  ({ shell: desktopShell } = createLegacyShell({
-    caps,
-    log: console,
-    adapters,
-    inputRegion,
-    screenshot: linuxShot,
-    overlay: {
-      isDestroyed: () => !overlay || overlay.isDestroyed(),
-      getBounds: () => overlay.getBounds(),
-      getNativeWindowHandle: () => overlay.getNativeWindowHandle(),
-      setTitle: (t) => overlay.setTitle(t),
-    },
-    area: () => overlayArea().area,
-    apps, launch, files,
-    shortcuts: {
-      register: (accel, fn) => globalShortcut.register(accel, fn),
-      unregister: (accel) => globalShortcut.unregister(accel),
-      isRegistered: (accel) => globalShortcut.isRegistered(accel),
-    },
-  }));
+  if (USE_AGENT) {
+    const { createAgentShell } = require('./platform/shell/agent-shell');
+    const { createUtilityLauncher } = require('./app/agent-launcher');
+    const { selectBackend, createBackend } = require('./platform/agent/backends');
+    // expected only pins backend+tier at the handshake; the agent's own report wins after ready.
+    const expected = createBackend(selectBackend(envFacts)).describe();
+    desktopShell = createAgentShell({
+      launcher: createUtilityLauncher(),
+      entry: path.join(__dirname, 'platform', 'agent', 'agent-main.js'),
+      env: envFacts, expected, clock, log: console,
+    });
+  } else {
+    ({ shell: desktopShell } = createLegacyShell({
+      caps,
+      log: console,
+      adapters,
+      inputRegion,
+      screenshot: linuxShot,
+      overlay: {
+        isDestroyed: () => !overlay || overlay.isDestroyed(),
+        getBounds: () => overlay.getBounds(),
+        getNativeWindowHandle: () => overlay.getNativeWindowHandle(),
+        setTitle: (t) => overlay.setTitle(t),
+      },
+      area: () => overlayArea().area,
+      apps, launch, files,
+      shortcuts: {
+        register: (accel, fn) => globalShortcut.register(accel, fn),
+        unregister: (accel) => globalShortcut.unregister(accel),
+        isRegistered: (accel) => globalShortcut.isRegistered(accel),
+      },
+    }));
+  }
   workAreas = createWorkArea({ shell: desktopShell });
   overlayCtl = createOverlayController({
     BrowserWindow, shell: desktopShell, clock, log: console, nativeTheme,
-    input: { xshape: createXShape, mode: desktopShell.inputKind() },
+    // With the agent the exact XShape is set agent-side (backends/*/shape.js) from overlay.zones;
+    // the client must not also clip the drawing with a bounding shape -> a no-op local region.
+    input: USE_AGENT
+      ? { xshape: () => ({ set() {}, reapply() {}, close() {} }), mode: desktopShell.caps().overlay.input }
+      : { xshape: createXShape, mode: desktopShell.inputKind() },
+    pointerSpace: USE_AGENT ? 'global' : 'local',
     areaOf: () => overlayArea(),
     onResize: (size) => overlay?.webContents.send('overlay:resize', size),
     onRearm: () => sendCommand('rearmed'),
@@ -251,6 +272,13 @@ function createOverlay() {
       console.log(`[renderer:${level}] ${message} (${String(sourceId).split('/').pop()}:${lineNumber})`);
     } : null,
   });
+  // The agent's KWin script tells her from other windows by pid and title; the X11/XWayland input
+  // shape needs her X window id. LegacyShell knew these itself — AgentShell must be told before
+  // start(), so the first hello carries them and the desired state replays them after a restart.
+  const xid = envFacts.server === 'x11' || envFacts.server === 'xwayland'
+    ? overlay.getNativeWindowHandle().readUInt32LE(0) || null
+    : null;
+  desktopShell.overlay.identity({ pid: process.pid, title: OVERLAY_TITLE, xid });
   const server = caps.facts.server;
   console.log(`[capri] input region: ${overlayCtl.inputKind()} (ceiling ${caps.mechanisms().input}, server ${server}, Electron ${process.versions.electron})`);
   if (overlayCtl.inputKind() === 'passthrough') {
@@ -821,8 +849,10 @@ async function chatWithFallback(cfg, messages, send, signal, streamed) {
 // for her AI to look at, never written anywhere. 1280 px wide at most: enough to read, light to send.
 const snaps = new Map(); // id -> the picture, base64 JPEG
 async function snapScreen() {
-  const shot = await desktopShell.os.screenshot({ display: targetDisplay(), multi: displays().length > 1 });
-  if (!shot) throw new Error('no picture of the screen');
+  const raw = await desktopShell.os.screenshot({ display: targetDisplay(), multi: displays().length > 1 });
+  if (!raw) throw new Error('no picture of the screen');
+  // AgentShell resolves a PNG Buffer (port contract); LegacyShell a nativeImage. Normalise here.
+  const shot = Buffer.isBuffer(raw) ? nativeImage.createFromBuffer(raw) : raw;
   const { width } = shot.getSize();
   return (width > 1280 ? shot.resize({ width: 1280 }) : shot).toJPEG(72).toString('base64');
 }
@@ -1088,11 +1118,10 @@ function registerIpc() {
   ipcMain.handle('setup:launch', (_e, integration) => (features().ollamaLaunch ? setup.launchThroughOllama(integration) : { ok: false, unsupported: true }));
   // closing an app you asked her to close, once you've clicked to confirm (apps.js)
   const appInfo = (app) => app && { name: app.process, label: app.label };
-  const appWatch = () => desktopShell.appWatch(); // the adapter's windows, while it is running
-  ipcMain.handle('apps:list', async () => (features().appList ? (await apps.list({ watch: appWatch() }).catch(() => [])).map(appInfo) : []));
-  ipcMain.handle('apps:find', async (_e, wanted) => (features().appList ? appInfo(await apps.find(wanted, { watch: appWatch() }).catch(() => null)) : null));
+  ipcMain.handle('apps:list', async () => (features().appList ? (await apps.list({ shell: desktopShell })).map(appInfo) : []));
+  ipcMain.handle('apps:find', async (_e, wanted) => (features().appList ? appInfo(await apps.find(wanted, { shell: desktopShell })) : null));
   ipcMain.handle('apps:close', (_e, { name, force }) => (features().appClose
-    ? apps.close(name, { force, watch: appWatch() }).catch((err) => ({ error: err.message }))
+    ? apps.close(name, { force, shell: desktopShell }).catch((err) => ({ error: err.message }))
     : { unsupported: true }));
   // opening things you ask her to (launch.js): an app or a game, your music, a website
   ipcMain.handle('apps:findLaunch', async (_e, text) => {

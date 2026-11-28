@@ -6,7 +6,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fromPayload, applyMove } = require('../../src/main/linux/kwin-bridge');
+const legacy = require('../../src/main/linux/kwin-bridge');
+const agent = require('../../src/main/platform/agent/backends/kwin/payload');
+// Both copies are pinned: the legacy one until it is removed, the agent's from now on.
+const IMPLS = [['legacy', legacy], ['agent', agent]];
 
 const payload = (over = {}) => ({
   v: 1,
@@ -21,35 +24,45 @@ const payload = (over = {}) => ({
 const SELF = { x: 0, y: 0, w: 1920, h: 1040 };
 
 test('xwaylandScale system: rects and self as they came', () => {
-  const snap = fromPayload(payload(), { xwaylandScale: 'system' });
-  assert.deepEqual(snap.wins, [{ id: 10, x: 100, y: 80, w: 800, h: 600, max: false }]);
-  assert.deepEqual(snap.self, SELF);
+  for (const [name, { fromPayload }] of IMPLS) {
+    const snap = fromPayload(payload(), { xwaylandScale: 'system' });
+    assert.deepEqual(snap.wins, [{ id: 10, x: 100, y: 80, w: 800, h: 600, max: false }], name);
+    assert.deepEqual(snap.self, SELF, name);
+  }
 });
 
 test('xwaylandScale client: rects scaled by the output at their centre, self untouched', () => {
-  const snap = fromPayload(payload(), { xwaylandScale: 'client' });
-  assert.deepEqual(snap.wins, [{ id: 10, x: 200, y: 160, w: 1600, h: 1200, max: false }]);
-  assert.deepEqual(snap.self, SELF);
+  for (const [name, { fromPayload }] of IMPLS) {
+    const snap = fromPayload(payload(), { xwaylandScale: 'client' });
+    assert.deepEqual(snap.wins, [{ id: 10, x: 200, y: 160, w: 1600, h: 1200, max: false }], name);
+    assert.deepEqual(snap.self, SELF, name);
+  }
 });
 
 test('xwaylandScale client: the output is picked by the centre, negative origins included', () => {
-  const p = payload({
-    rects: { 10: { x: 100, y: 100, w: 400, h: 400 } },
-    outputs: [{ x: -1920, y: 0, w: 1920, h: 1080, s: 1 }, { x: 0, y: 0, w: 1920, h: 1080, s: 1.25 }],
-  });
-  assert.deepEqual(fromPayload(p, { xwaylandScale: 'client' }).wins, [{ id: 10, x: 125, y: 125, w: 500, h: 500, max: false }]);
+  for (const [name, { fromPayload }] of IMPLS) {
+    const p = payload({
+      rects: { 10: { x: 100, y: 100, w: 400, h: 400 } },
+      outputs: [{ x: -1920, y: 0, w: 1920, h: 1080, s: 1 }, { x: 0, y: 0, w: 1920, h: 1080, s: 1.25 }],
+    });
+    assert.deepEqual(fromPayload(p, { xwaylandScale: 'client' }).wins, [{ id: 10, x: 125, y: 125, w: 500, h: 500, max: false }], name);
+  }
 });
 
 test('xwaylandScale client with no outputs known: scale 1', () => {
-  const p = payload();
-  delete p.outputs;
-  assert.deepEqual(fromPayload(p, { xwaylandScale: 'client' }).wins, [{ id: 10, x: 100, y: 80, w: 800, h: 600, max: false }]);
+  for (const [name, { fromPayload }] of IMPLS) {
+    const p = payload();
+    delete p.outputs;
+    assert.deepEqual(fromPayload(p, { xwaylandScale: 'client' }).wins, [{ id: 10, x: 100, y: 80, w: 800, h: 600, max: false }], name);
+  }
 });
 
 test('applyMove with client scaling: scaled, and no change is null', () => {
-  const snap = fromPayload(payload(), { xwaylandScale: 'system' });
-  const outputs = [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }];
-  const moved = applyMove(snap, { id: 10, x: 50, y: 40, w: 800, h: 600 }, outputs, 'client');
-  assert.deepEqual(moved.wins[0], { id: 10, x: 100, y: 80, w: 1600, h: 1200, max: false });
-  assert.equal(applyMove(snap, { id: 10, x: 50, y: 40, w: 400, h: 300 }, outputs, 'client'), null);
+  for (const [name, { fromPayload, applyMove }] of IMPLS) {
+    const snap = fromPayload(payload(), { xwaylandScale: 'system' });
+    const outputs = [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }];
+    const moved = applyMove(snap, { id: 10, x: 50, y: 40, w: 800, h: 600 }, outputs, 'client');
+    assert.deepEqual(moved.wins[0], { id: 10, x: 100, y: 80, w: 1600, h: 1200, max: false }, name);
+    assert.equal(applyMove(snap, { id: 10, x: 50, y: 40, w: 400, h: 300 }, outputs, 'client'), null, name);
+  }
 });

@@ -113,6 +113,9 @@ function createAgentShell({
   const publish = () => {
     if (fatal) return health.publish({ state: 'failed', reason: fatal.message });
     const state = sup.state();
+    // the supervisor's 'ready' means the process is up; the shell is ready only once the agent
+    // itself has answered hello — until then features must stay gated off
+    if (state === 'ready' && !live) return health.publish({ state: 'starting' });
     if (state === 'ready' && agentReason) return health.publish({ state: 'degraded', reason: agentReason });
     health.publish(why ? { state, reason: why } : { state });
   };
@@ -301,7 +304,7 @@ function createAgentShell({
   };
 
   const sup = supervise({
-    name: 'agent',
+    name: 'agent-process', // its 'ready' is the process being up, not the agent's handshake
     clock,
     log,
     policy,
@@ -342,7 +345,8 @@ function createAgentShell({
     return p;
   };
 
-  return {
+  /** @type {DesktopShell} */
+  const shell = {
     caps: () => copy(reported || expected),
     health,
     observe: {
@@ -383,6 +387,15 @@ function createAgentShell({
     start,
     stop,
   };
+
+  // Transitional accessors the composition root still calls: the global cursor query, the frame
+  // re-send after the overlay moved, the resolved input variant. Not part of the DesktopShell
+  // port — attached outside the typed literal so the port surface stays what core/ports.js declares.
+  return Object.assign(shell, {
+    cursor: () => pointer.last() ?? null,
+    refresh: () => { const f = frames.last(); if (f) frames.publish(f); },
+    inputKind: () => (reported || expected).overlay.input,
+  });
 }
 
 module.exports = { createAgentShell, REQUEST_TIMEOUT_MS, BEAT_TIMEOUT_MS };

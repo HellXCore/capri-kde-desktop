@@ -225,7 +225,8 @@ function createLegacyShell({
       })),
       raise: () => {}, // the compositor's script keeps her on top on its own
       focus: (/** @type {boolean} */ on) => handle?.focus(on),
-      zones: (/** @type {any} */ z) => handle?.setZones(z.rects),
+      // The port's Rect {x,y,w,h} -> the legacy watcher's {x,y,width,height}.
+      zones: (/** @type {any} */ z) => handle?.setZones(z.rects.map((/** @type {any} */ r) => ({ x: r.x, y: r.y, width: r.w, height: r.h }))),
       identity: () => {}, // the adapters already know her pid and title
     },
     control: {

@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const { createAgentShell } = require('../src/main/platform/shell/agent-shell');
 const { createFakeClock } = require('./fakes/fake-clock');
 const { memoryLauncher } = require('./fakes/agent-launcher');
+const { memoryPair } = require('../src/main/platform/agent/transport/memory');
 const { CAPS } = require('./fakes/agent-fake');
 const { ENV, DISPLAY } = require('./fakes/agent-messages');
 
@@ -210,4 +211,19 @@ test('stop() is final: everything after it is refused with stopped', async () =>
   await assert.rejects(m.shell.control.hotkey('stow', 'Ctrl+Alt+C'), { code: 'stopped' });
   await assert.rejects(m.shell.start(), { code: 'stopped' });
   assert.equal(m.clock.pending, 0);
+});
+
+test('health says starting until the agent itself says ready; requests are refused meanwhile', async () => {
+  const clock = createFakeClock();
+  const [host] = memoryPair(); // nobody on the far end: hello is never answered
+  const launcher = { async start() { return { transport: host, kill: () => host.close() }; } };
+  const log = { debug() {}, info() {}, warn() {}, error() {} };
+  const shell = createAgentShell({ launcher, entry: 'silent', env: ENV, expected: CAPS, clock, log });
+  const started = shell.start();
+  await flush();
+  assert.equal(shell.health.last().state, 'starting'); // was 'ready': the process being up is not the handshake
+  await assert.rejects(shell.os.windows(), { code: 'agent-unavailable' });
+  await shell.stop();
+  await assert.rejects(started, { code: 'stopped' });
+  assert.equal(clock.pending, 0);
 });
