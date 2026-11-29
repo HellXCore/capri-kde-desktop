@@ -195,7 +195,7 @@ function createX11Watch({
         last: null, lastActive: null, lastDesktop: null, rollAt: 0, cache: new Map(),
       };
       s.native = preferTools ? null : nativeFactory({ log });
-      log.debug(`x11 watch: reads via ${s.native ? 'libX11' : 'xprop/xwininfo'}`);
+      log.debug(`x11: reads via ${s.native ? 'libX11' : 'xprop/xwininfo'}`);
       try {
         s.native?.begin();
         await poll(s);

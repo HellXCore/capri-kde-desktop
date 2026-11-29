@@ -128,7 +128,7 @@ function createKwinBackend({ connect, scriptDir, shapeFactory = createShape, env
         devicesWatch.start();
         emitDevices(); // the host learns the drives already mounted, not only the next change
       }
-      sup = supervise({ name: 'kwin-watch', start: watch.start, stop: watch.stop, clock: c.clock, log: c.log });
+      sup = supervise({ name: 'kwin', start: watch.start, stop: watch.stop, clock: c.clock, log: c.log });
       sup.on((state, why) => {
         if (!ctx) return;
         if (state === 'ready') ctx.emit('health', { state: 'ready' });

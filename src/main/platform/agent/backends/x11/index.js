@@ -75,7 +75,7 @@ function createX11Backend({ preferTools = false, nativeFactory, shapeFactory = c
         preferTools,
         ...(nativeFactory ? { nativeFactory } : {}),
       });
-      sup = supervise({ name: 'x11-watch', start: watch.start, stop: watch.stop, clock: c.clock, log: c.log });
+      sup = supervise({ name: 'x11 session', start: watch.start, stop: watch.stop, clock: c.clock, log: c.log });
       sup.on((state, why) => {
         if (!ctx) return;
         if (state === 'ready') ctx.emit('health', { state: 'ready' });

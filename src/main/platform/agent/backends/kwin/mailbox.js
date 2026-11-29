@@ -42,7 +42,7 @@ function createMailbox({ clock, log, ttlMs = DEFAULT_TTL_MS }) {
         if (e.deliveredAt !== null) { entries.splice(i, 1); continue; } // this very Poll confirms it
         if (now - e.born >= ttlMs) {
           entries.splice(i, 1);
-          log.debug(`kwin mailbox: command ${e.id} (${e.op.op}) expired before delivery`);
+          log.debug(`kwin: command ${e.id} (${e.op.op}) expired before delivery`);
           continue;
         }
         e.deliveredAt = now;

@@ -14,6 +14,7 @@
 
 const { PROTO, createCodec, encode } = require('../agent/protocol');
 const { supervise } = require('../../core/supervisor');
+const { createLogger } = require('../../core/log');
 const { v } = require('../../core/validate');
 const { createDesiredState } = require('./state');
 
@@ -82,9 +83,12 @@ function observable() {
  * @returns {DesktopShell}
  */
 function createAgentShell({
-  launcher, entry, env, expected, clock, log, policy,
+  launcher, entry, env, expected, clock, log: sink, policy,
   requestTimeoutMs = REQUEST_TIMEOUT_MS, beatTimeoutMs = BEAT_TIMEOUT_MS,
 }) {
+  // Everything the shell itself says is stamped [capri]. The agent's own lines already carry
+  // their [agent] scope, so they are relayed to the raw sink untouched (no double prefix).
+  const log = createLogger({ scope: 'capri', sink });
   const codec = createCodec({ log });
   const wish = createDesiredState({ env });
   const health = observable();
@@ -276,7 +280,7 @@ function createAgentShell({
       case 'fact': return facts.publish(payload);
       case 'hotkey': return onHotkey.publish(payload.id);
       case 'overlay.actual': return confirm(payload.rect);
-      case 'log': return log[/** @type {'debug'|'info'|'warn'|'error'} */ (payload.level)](payload.msg);
+      case 'log': return sink[/** @type {'debug'|'info'|'warn'|'error'} */ (payload.level)](payload.msg);
       default: return;
     }
   };
@@ -304,7 +308,7 @@ function createAgentShell({
   };
 
   const sup = supervise({
-    name: 'agent-process', // its 'ready' is the process being up, not the agent's handshake
+    name: 'agent process', // its 'ready' is the process being up, not the agent's handshake
     clock,
     log,
     policy,

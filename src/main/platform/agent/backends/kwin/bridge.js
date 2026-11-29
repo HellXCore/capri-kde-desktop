@@ -210,7 +210,7 @@ function createKwinWatch({
       }
       emit(s, snap);
     } catch (err) {
-      log.warn(`kwin watch: bad update: ${err instanceof Error ? err.message : String(err)}`);
+      log.warn(`kwin: bad update: ${err instanceof Error ? err.message : String(err)}`);
     }
     s.lastSelfKey = JSON.stringify(selfReply()); // the script has it now: the next Poll need not say it
     return s.lastSelfKey;
@@ -263,7 +263,7 @@ function createKwinWatch({
   /** @param {unknown} text */
   const workAreas = (text) => {
     const report = parseWorkAreas(text);
-    if (!report) { log.warn('kwin watch: bad work area report'); return; }
+    if (!report) { log.warn('kwin: bad work area report'); return; }
     settleAreas(report);
   };
 
@@ -289,7 +289,7 @@ function createKwinWatch({
       if (sender === guardOwner) return true;
       if (!refused) {
         refused = true;
-        log.error(`kwin watch: refused a call from ${sender}, org.kde.KWin is ${guardOwner} (CAPRI_KWIN_ANY_SENDER=1 lifts the check)`);
+        log.error(`kwin: refused a call from ${sender}, org.kde.KWin is ${guardOwner} (CAPRI_KWIN_ANY_SENDER=1 lifts the check)`);
       }
       return false;
     };
@@ -354,7 +354,9 @@ function createKwinWatch({
       const [loaded] = await bus.call({ ...KWIN, member: 'isScriptLoaded', args: [['s', SCRIPT_NAME]] });
       if (loaded) await bus.call({ ...KWIN, member: 'unloadScript', args: [['s', SCRIPT_NAME]] });
       const { file, build } = writeScript(scriptDir);
-      log.info(`kwin watch: script build ${build} (${file})`);
+      // The build id is what the journal and the failure messages name; the path is debug detail.
+      log.info(`kwin: script ${build}`);
+      log.debug(`kwin: script file ${file}`);
       const [id] = await bus.call({ ...KWIN, member: 'loadDeclarativeScript', args: [['s', file], ['s', SCRIPT_NAME]] });
       if (id < 0) throw typed(new Error('KWin did not load the script'), 'load-failed');
       await bus.call({ destination: 'org.kde.KWin', path: `/Scripting/Script${id}`, iface: 'org.kde.kwin.Script', member: 'run' });

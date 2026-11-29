@@ -50,9 +50,13 @@ const ozone = ozonePlatform(app); // the --ozone-platform flag Electron was star
 const electronMajor = Number(String(process.versions.electron || '').split('.')[0]) || 0;
 const envFacts = detectEnv({ env: process.env, ozone, electronMajor }); // the environment, read once in core/env.js
 const caps = createCapabilities({ ozone }); // the session follows what Electron runs on
-// Startup facts and the intersection's name, for the log only
-console.log(`[capri] display: ${caps.signature} (server=${caps.facts.server}, desktop=${caps.facts.desktop}, Electron ${process.versions.electron}, --ozone-platform=${ozone || 'not given'}, `
-  + `env: server=${envFacts.server}, desktop=${envFacts.desktop}, plasma=${envFacts.plasma ?? '-'}, DISPLAY=${process.env.DISPLAY || '-'})`);
+// Startup facts, one line. The "[capri] display: <mode> (" prefix is pinned by scripts/bench-idle.js.
+// The detected env is only shown when a forced mode diverges from it — otherwise it is the same fact twice.
+const forced = caps.facts.server !== envFacts.server || caps.facts.desktop !== envFacts.desktop;
+console.log(`[capri] display: ${caps.signature} (${caps.facts.server}/${caps.facts.desktop}`
+  + `${envFacts.plasma ? `, plasma ${envFacts.plasma}` : ''}`
+  + `${forced ? `, forced from ${envFacts.server}/${envFacts.desktop}` : ''}`
+  + `, ozone ${ozone || 'auto'}, electron ${process.versions.electron})`);
 const ROOT = path.resolve(__dirname, '..', '..');
 const DEV = process.argv.includes('--dev');
 const SMOKE = process.argv.includes('--smoke-test');
@@ -280,9 +284,13 @@ function createOverlay() {
     : null;
   desktopShell.overlay.identity({ pid: process.pid, title: OVERLAY_TITLE, xid });
   const server = caps.facts.server;
-  console.log(`[capri] input region: ${overlayCtl.inputKind()} (ceiling ${caps.mechanisms().input}, server ${server}, Electron ${process.versions.electron})`);
-  if (overlayCtl.inputKind() === 'passthrough') {
-    console.warn(`[capri] input region: ${caps.mechanisms().input} cannot reach a ${server === 'none' ? 'display-less' : server} window here: she will be seen, but will not take clicks`);
+  const kind = overlayCtl.inputKind();
+  const ceiling = caps.mechanisms().input;
+  // The ceiling is only worth saying when the resolved strategy differs from it (a fallback).
+  const fellBack = kind !== ceiling && !(kind === 'passthrough' && ceiling === 'none');
+  console.log(`[capri] input: ${kind}${fellBack ? ` (ceiling: ${ceiling})` : ''}`);
+  if (kind === 'passthrough') {
+    console.warn(`[capri] input: ${ceiling} cannot reach a ${server === 'none' ? 'display-less' : server} window — she is seen, not clicked`);
   }
 }
 
@@ -1418,8 +1426,17 @@ function applyRender() {
     app.disableHardwareAcceleration();
     app.commandLine.appendSwitch('enable-unsafe-swiftshader'); // her drawing still needs WebGL, done on the CPU
   }
-  // --dev: what Chromium ended up drawing with
-  if (DEV) app.whenReady().then(() => setTimeout(() => console.log('[capri] display:', render, JSON.stringify(app.getGPUFeatureStatus())), 4000));
+  // --dev: what Chromium ended up drawing with. One line for the three features that decide
+  // whether her window draws at all; the full report only when one of them is off — that is
+  // the case worth diagnosing, and the only one where the wall of JSON earns its place.
+  if (DEV) app.whenReady().then(() => setTimeout(() => {
+    const gpu = app.getGPUFeatureStatus();
+    const brief = (key) => String(gpu[key] || 'unknown').replace(/^enabled.*$/, 'on').replace(/^disabled_/, 'off:');
+    console.log(`[capri] render: ${render} (compositing ${brief('gpu_compositing')}, webgl ${brief('webgl')}, raster ${brief('rasterization')})`);
+    if (!/^enabled/.test(String(gpu.webgl)) || !/^enabled/.test(String(gpu.gpu_compositing))) {
+      console.log('[capri] gpu:', JSON.stringify(gpu));
+    }
+  }, 4000));
 }
 
 function main() {

@@ -95,8 +95,14 @@ function supervise(o) {
     if (enter('ready') !== 'ready') return; // a listener took it somewhere else on the way out
     stableTimer = clock.setTimeout(() => {
       stableTimer = null;
+      const held = attempt;
       attempt = 0;
-      log.debug(`${name}: stable, the failure count is forgotten`);
+      // Only worth a line after a failure: a clean start has no count to forget, and saying so
+      // twice (once per supervised component) reads as a duplicate of nothing.
+      if (held > 0) {
+        log.debug(`${name}: stable for ${Math.round(policy.stableAfterMs / 1000)} s, `
+          + `${held} failure${held === 1 ? '' : 's'} forgotten`);
+      }
     }, policy.stableAfterMs);
   };
 

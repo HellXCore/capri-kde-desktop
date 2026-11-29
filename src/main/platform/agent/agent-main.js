@@ -58,7 +58,7 @@ function createOutbox({ transport, codec, clock, log, beatMs = BEAT_MS, coalesce
       transport.send(codec.encode({ kind: 'evt', type, payload }));
       return true;
     } catch (err) {
-      log.error(`agent: ${type} could not be sent: ${err instanceof Error ? err.message : String(err)}`);
+      log.error(`${type} send failed: ${err instanceof Error ? err.message : String(err)}`);
       return false;
     }
   };
@@ -153,7 +153,7 @@ function startAgent({
     backend = null;
     if (b) {
       try { await b.stop(); } catch (err) {
-        log.warn(`agent: backend stop failed: ${err instanceof Error ? err.message : String(err)}`);
+        log.warn(`backend stop failed: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     transport.close();
@@ -164,7 +164,7 @@ function startAgent({
   const fail = (err) => {
     if (isStopped() || letGo !== null) return;
     const e = err instanceof Error ? err : failure('start-failed', String(err));
-    log.error(`agent: ${e.message}`);
+    log.error(e.message);
     out.send('health', { state: 'degraded', reason: e.message.slice(0, 300) });
     // The wire carries a copy, not the object: closing in the same breath drops what was just
     // said, and the reason is the one thing the host needs. Let go on the next turn instead.
@@ -177,7 +177,7 @@ function startAgent({
     try {
       transport.send(codec.encode({ kind: 'res', type: msg.type, id: msg.id, payload }));
     } catch (err) {
-      log.error(`agent: reply to ${msg.type} failed: ${err instanceof Error ? err.message : String(err)}`);
+      log.error(`reply to ${msg.type} failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -189,18 +189,18 @@ function startAgent({
     try {
       transport.send(codec.encode({ kind: 'res', type: msg.type, id: msg.id, err: { code: code.slice(0, 80), msg: message.slice(0, 500) } }));
     } catch (e) {
-      log.error(`agent: refusal of ${msg.type} failed: ${e instanceof Error ? e.message : String(e)}`);
+      log.error(`refusal of ${msg.type} failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   };
 
   /** @param {Hello} hello */
   const begin = async (hello) => {
-    if (state !== 'waiting') { log.warn(`agent: hello ignored (${state})`); return; }
+    if (state !== 'waiting') { log.warn(`hello ignored (${state})`); return; }
     state = 'starting';
     const env = hello.env;
     displays = hello.displays;
     identity = hello.overlay;
-    log.info(`agent: hello (server=${env.server}, desktop=${env.desktop}, plasma=${env.plasma ?? '-'})`);
+    log.info(`hello: ${env.server}/${env.desktop}${env.plasma ? `, plasma ${env.plasma}` : ''}`);
     try {
       const id = selectBackend(env);
       const b = createBackend(id, backends);
@@ -219,7 +219,7 @@ function startAgent({
       }
       state = 'ready';
       out.beat();
-      log.info(`agent: ready (${id})`);
+      log.info(`serving (${id})`);
       for (const msg of queue.splice(0)) void handle(msg);
     } catch (err) {
       fail(err);
@@ -256,7 +256,7 @@ function startAgent({
         try {
           await b.command(msg.type, payload);
         } catch (err) {
-          log.warn(`agent: ${msg.type} refused: ${err instanceof Error ? err.message : String(err)}`);
+          log.warn(`${msg.type} refused: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
     }
@@ -267,12 +267,12 @@ function startAgent({
     const msg = codec.read(raw);
     if (!msg || isStopped()) return;
     if (CATALOG[msg.type].dir !== 'host-to-agent' || (msg.kind !== 'cmd' && msg.kind !== 'req')) {
-      log.warn(`agent: ${msg.type} (${msg.kind}) is not the host's to send`);
+      log.warn(`${msg.type} (${msg.kind}) is not the host's to send`);
       return;
     }
     if (msg.type === 'shutdown') { void shutdown(); return; }
     if (state === 'waiting' && msg.type !== 'hello') {
-      log.warn(`agent: ${msg.type} before hello: dropped`);
+      log.warn(`${msg.type} before hello: dropped`);
       return;
     }
     if (state === 'starting' && msg.type !== 'hello') { queue.push(msg); return; }
@@ -282,7 +282,7 @@ function startAgent({
   transport.onMessage(onMessage);
   transport.onClose((reason) => {
     if (isStopped()) return;
-    log.warn(`agent: the host went away (${reason || 'the transport closed'})`);
+    log.warn(`host went away (${reason || 'the transport closed'})`);
     void shutdown();
   });
 
