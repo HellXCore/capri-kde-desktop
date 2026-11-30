@@ -39,6 +39,12 @@ const RULES = [
     forbid: /function\s+(?:pxToDip|dipToPx|toXPixels|toDip|toLocal)\b/,
     allow: [/^src\/main\/core\/geometry\.js$/, /^src\/main\/platform\/agent\/backends\/[^/]+\/geometry\.js$/],
   },
+  {
+    // ipcMain is wired only in the registry; channels are declarations.
+    id: 'IPC',
+    forbid: /\bipcMain\.(?:on|once|handle|handleOnce)\(/,
+    allow: [/^src\/main\/app\/ipc\/registry\.js$/],
+  },
 ];
 
 function violations(file, text) {
@@ -79,6 +85,7 @@ const SAMPLES = {
   R3: ["const { execFile } = require('node:child_process');", "const koffi = require('koffi');", "const { Bus } = require('./dbus-mini');"],
   R4: ["const chat = require('./features/chat');", "const tray = require('../app/tray');"],
   R5: ['function pxToDip(r, displays) { return r; }', 'function toXPixels(r, o, u) { return r; }'],
+  IPC: ["ipcMain.handle('config:set', fn);", "ipcMain.on('menu:open', fn);"],
 };
 const EXEMPT = {
   R1: 'src/main/core/env.js',
@@ -86,6 +93,7 @@ const EXEMPT = {
   R3: 'src/main/platform/agent/services/media.js',
   R4: 'src/main/app/ipc/channels/chat.js',
   R5: 'src/main/platform/agent/backends/x11/geometry.js',
+  IPC: 'src/main/app/ipc/registry.js',
 };
 
 test('every rule catches its patterns, and only outside the allowed paths', () => {

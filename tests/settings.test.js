@@ -218,12 +218,20 @@ test('the settings page reaches main only through its own preload', () => {
   const html = fs.readFileSync(path.join(root, 'src/renderer/settings.html'), 'utf8');
   assert.match(html, /Content-Security-Policy/);
   assert.match(html, /script-src 'self'/);
-  const main = fs.readFileSync(path.join(root, 'src/main/main.js'), 'utf8');
+  // The sender check is the registry's `from` role, declared per channel. Every channel the
+  // settings preload calls must be declared for the settings window only — the registry refuses
+  // any other role (tests/ipc-registry.test.js drives that refusal for real).
+  const { registerSettingsChannels } = require('../src/main/app/ipc/channels/settings');
+  const { registerUpdatesChannels } = require('../src/main/app/ipc/channels/updates');
+  const specs = new Map();
+  const define = (spec) => specs.set(spec.name, spec);
+  const stub = new Proxy({}, { get: () => () => {} });
+  registerSettingsChannels(define, stub);
+  registerUpdatesChannels(define, stub);
   for (const channel of channels) {
-    // its handler checks the sender is the settings window, on its first lines
-    const at = main.indexOf(`ipcMain.on('${channel}'`) >= 0 ? main.indexOf(`ipcMain.on('${channel}'`) : main.indexOf(`ipcMain.handle('${channel}'`);
-    assert.ok(at >= 0, channel);
-    assert.match(main.slice(at, at + 160), /settings\?\.owns\(e\.sender\)/, channel);
+    const spec = specs.get(channel);
+    assert.ok(spec, `${channel} is declared`);
+    assert.deepEqual(spec.from, ['settings'], channel);
   }
 });
 

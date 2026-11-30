@@ -7,7 +7,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn} = require('node:child_process');
-const { safeStorage } = require('electron');
 const ollama = require('./ollama');
 
 // The models she offers for her chat, with what they weigh (as Ollama lists them)
@@ -143,23 +142,6 @@ function launchThroughOllama(integration) {
   return launchInTerminal(integration);
 }
 
-// API keys are kept encrypted in config.json through the session keyring (KWallet/libsecret):
-// "enc:<base64>". Without one, safeStorage is unavailable and the key is stored as plain text.
-function sealKey(key) {
-  return safeStorage.isEncryptionAvailable() ? `enc:${safeStorage.encryptString(key).toString('base64')}` : key;
-}
-
-function openKey(stored) {
-  if (typeof stored !== 'string' || !stored.startsWith('enc:')) return stored || '';
-  try {
-    return safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64'));
-  } catch {
-    return '';
-  }
-}
-
-const openKeys = (apiKeys = {}) => Object.fromEntries(Object.entries(apiKeys).map(([id, v]) => [id, openKey(v)]));
-
 module.exports = {
-  MODELS, KEY_PAGES, ollamaState, installOllama, startOllama, pullModel, launchThroughOllama, sealKey, openKeys,
+  MODELS, KEY_PAGES, ollamaState, installOllama, startOllama, pullModel, launchThroughOllama,
 };

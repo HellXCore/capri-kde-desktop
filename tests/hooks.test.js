@@ -6,8 +6,11 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { createBridge } = require('../src/main/bridge');
+const { createBridge } = require('../src/main/features/bridge');
 const { configure, EVENTS } = require('../scripts/install-codex-hooks');
+
+const realClock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
+const silentLog = { debug() {}, info() {}, warn() {}, error() {} };
 
 function invoke(script, input, port) {
   return new Promise((resolve, reject) => {
@@ -47,10 +50,10 @@ test('Codex activity, approval, completion travel through the real bridge and Br
   t.after(() => clearInterval(brain.thinkTimer));
   const events = [];
   const pending = [];
-  const server = createBridge({ port: 0, onEvent(evt) { events.push(evt); pending.push(brain.handle(evt)); } });
-  await once(server, 'listening');
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  const port = server.address().port;
+  const bridge = createBridge({ port: 0, clock: realClock, log: silentLog, onEvent(evt) { events.push(evt); pending.push(brain.handle(evt)); } });
+  await bridge.start();
+  t.after(() => bridge.stop());
+  const port = bridge.address().port;
   async function send(name, extra = {}, script = 'capri-codex-hook.js') {
     await invoke(script, JSON.stringify({ hook_event_name: name, session_id: 'shared', cwd: '/project', ...extra }), port);
     await Promise.all(pending);
@@ -178,10 +181,10 @@ test('installer preserves other hooks, is idempotent, backs up, and uninstalls o
 
 test('Antigravity: its events reach her as its own sessions, and its hook never decides for it', async (t) => {
   const events = [];
-  const server = createBridge({ port: 0, onEvent(evt) { events.push(evt); } });
-  await once(server, 'listening');
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  const port = server.address().port;
+  const bridge = createBridge({ port: 0, clock: realClock, log: silentLog, onEvent(evt) { events.push(evt); } });
+  await bridge.start();
+  t.after(() => bridge.stop());
+  const port = bridge.address().port;
   const run = (type, payload) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(__dirname, '..', 'hooks', 'capri-agy-hook.js'), type], {
       env: { ...process.env, CAPRI_PORT: String(port) }, windowsHide: true,

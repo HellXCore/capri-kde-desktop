@@ -65,7 +65,7 @@ test('main.js takes the area from the port, and asks it again when up or the dis
   const at = src.indexOf('function overlayArea()');
   assert.ok(at >= 0);
   const fn = src.slice(at, src.indexOf('\n}', at));
-  assert.match(fn, /overlayAreaFor\(display, config\.load\(\)\.rest, workAreas\?\.get\(display\.id\) \?\? null\)/);
+  assert.match(fn, /overlayAreaFor\(display, configRepo\.load\(\)\.rest, workAreas\?\.get\(display\.id\) \?\? null\)/);
   assert.doesNotMatch(fn, /rest === 'taskbar'/); // the computation lives in the module now
   assert.match(src, /workAreas\.refresh\(displays\(\)\.map\(\(d\) => d\.id\)\)/);
   assert.match(src, /if \(h\.state !== 'ready'\) return;\s*\n\s*refreshWorkAreas\(\);/);

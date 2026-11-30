@@ -1,6 +1,6 @@
 'use strict';
 
-// The renderer contract (docs/renderer-contract.md) pinned against the code that produces each
+// The renderer contract (docs/renderer-contract-rus.md) pinned against the code that produces each
 // push channel: the documented examples must carry exactly the fields main actually sends, and
 // the documented subscriptions must be preload's. A failure means the document and the code
 // drifted apart — decide which one is wrong on purpose, do not just edit the expectation.
@@ -10,10 +10,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const { EventEmitter, once } = require('node:events');
+const { EventEmitter } = require('node:events');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const DOC = fs.readFileSync(path.join(ROOT, 'docs', 'renderer-contract.md'), 'utf8');
+const DOC = fs.readFileSync(path.join(ROOT, 'docs', 'renderer-contract-rus.md'), 'utf8');
 
 const { toRendererPayload } = require('../../src/main/platform/shell/frames');
 const { createOverlayController } = require('../../src/main/app/overlay-window');
@@ -23,7 +23,7 @@ const { createFakeClock } = require('../fakes/fake-clock');
 const { watchPower } = require('../../src/main/power');
 const { availability, rendererCaps } = require('../../src/main/core/availability');
 const { DEFAULTS } = require('../../src/main/config');
-const { createBridge } = require('../../src/main/bridge');
+const { createBridge } = require('../../src/main/features/bridge');
 
 const CHANNELS = ['windows:update', 'overlay:resize', 'capri:config', 'power:state', 'claude:event'];
 const silent = { log() {}, warn() {}, error() {} };
@@ -106,25 +106,28 @@ test('power:state: the example is exactly the watcher state on a lock', () => {
 });
 
 test('capri:config: the documented keys are the config snapshot main sends, without the secrets', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/main/main.js'), 'utf8');
-  const at = src.indexOf('function rendererConfig()');
-  assert.ok(at >= 0);
-  const fn = src.slice(at, src.indexOf('\n}', at));
-  assert.match(fn, /const \{ apiKeys, \.\.\.cfg \} = config\.load\(\)/); // keys never leave main
-  const ret = /return \{ \.\.\.cfg, (.+) \};/.exec(fn);
-  assert.ok(ret, 'rendererConfig returns the config spread plus named additions');
-  const added = [...ret[1].matchAll(/([A-Za-z_]\w*):/g)].map((m) => m[1]);
-  const want = [...new Set([...Object.keys(DEFAULTS).filter((k) => k !== 'apiKeys'), ...added])];
-  const doc = example('capri:config');
-  assert.deepEqual(keys(doc), want.sort());
-  assert.equal('apiKeys' in doc, false);
-  // the capabilities cell is the renderer vocabulary, generated from availability
+  // The projection is pure now (core/views/renderer-config.js): pin it by calling it with the
+  // default config — the documented keys must be exactly what it produces, secrets never in it.
+  const { viewRendererConfig } = require('../../src/main/core/views/renderer-config');
   const report = {
     tier: 1, backend: 'kwin', windows: true, pointer: true,
     apps: { list: true, close: true }, hotkey: true, screenshot: [],
     overlay: { place: 'compositor', stacking: 'compositor', focus: 'compositor', input: 'toggle' },
   };
-  assert.deepEqual(keys(doc.caps), keys(rendererCaps(availability(report, 'ready'))));
+  const out = viewRendererConfig({
+    config: { ...DEFAULTS, apiKeys: { openai: 'sk-never-leaves-main' } },
+    session: {
+      platform: 'linux', lang: 'en', langSetting: 'auto', floorGap: 0,
+      assistant: { id: 'claude', name: 'Claude Code' }, features: availability(report, 'ready'),
+    },
+    ui: {},
+  });
+  const doc = example('capri:config');
+  assert.deepEqual(keys(out), keys(doc));
+  assert.equal('apiKeys' in out, false);
+  assert.deepEqual(out.keys, ['openai']);
+  // the capabilities cell is the renderer vocabulary, generated from availability
+  assert.deepEqual(keys(out.caps), keys(rendererCaps(availability(report, 'ready'))));
 });
 
 test('claude:event: the documented vocabulary is the hook\'s trimmed one, plus the demo flag', () => {
@@ -137,10 +140,15 @@ test('claude:event: the documented vocabulary is the hook\'s trimmed one, plus t
 
 test('claude:event: the bridge admits a valid hook event and refuses anything else', async (t) => {
   const events = [];
-  const server = createBridge({ port: 0, onEvent: (e) => events.push(e) });
-  await once(server, 'listening');
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  const port = server.address().port;
+  const bridge = createBridge({
+    port: 0,
+    clock: { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) },
+    log: { debug() {}, info() {}, warn() {}, error() {} },
+    onEvent: (e) => events.push(e),
+  });
+  await bridge.start();
+  t.after(() => bridge.stop());
+  const port = bridge.address().port;
   const post = (body) => new Promise((resolve, reject) => {
     const req = http.request({
       host: '127.0.0.1', port, path: '/event', method: 'POST',

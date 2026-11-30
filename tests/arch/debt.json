@@ -16,6 +16,5 @@
   { "file": "src/main/linux/x11.js", "rule": "R5" },
   { "file": "src/main/llm.js", "rule": "R3" },
   { "file": "src/main/main.js", "rule": "R3" },
-  { "file": "src/main/setup.js", "rule": "R2" },
   { "file": "src/main/setup.js", "rule": "R3" }
 ]

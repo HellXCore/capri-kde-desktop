@@ -175,4 +175,28 @@
  * @property {(path: string) => Promise<void>} rm
  */
 
+/**
+ * The slice of Electron's safeStorage the secret store uses (injected; a fake stands in in tests).
+ * `getSelectedStorageBackend` is what tells a real keyring from the plain-text `basic_text` fallback.
+ * @typedef {Object} SafeStorage
+ * @property {() => boolean} isEncryptionAvailable
+ * @property {() => string} getSelectedStorageBackend
+ * @property {(text: string) => Buffer} encryptString
+ * @property {(data: Buffer) => string} decryptString
+ */
+
+/**
+ * @typedef {{ ok: true, sealed: string } | { ok: false, reason: 'no-keyring' }} SealResult
+ * @typedef {{ ok: true, key: string } | { ok: false, reason: 'unreadable' }} OpenResult
+ */
+
+/**
+ * The one door to the session keyring. `seal` never writes plain text: without a real keyring it
+ * refuses and the UI decides. `open` says `unreadable` rather than returning an empty string.
+ * @typedef {Object} SecretStore
+ * @property {(key: string) => SealResult} seal
+ * @property {(stored: unknown) => OpenResult} open
+ * @property {(apiKeys: Record<string, unknown>) => Record<string, string>} openAll
+ */
+
 module.exports = {};
