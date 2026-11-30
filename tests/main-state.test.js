@@ -1,25 +1,27 @@
 'use strict';
 
-// S5-T2: main.js keeps no module-level mutable state beyond references to created services.
-// The migrated state lives in the store (config/session/ui slices); the config goes through
-// the repository, whose onChange mirrors it into the store.
+//main.js is the composition root: assembly and life cycle, at most 150 lines, and no
+// module-level mutable state at all (the service handles live in main()'s own scope). The
+// migrated state lives in the store (config/session/ui slices); the config goes through the
+// repository, whose onChange mirrors it into the store. The session/ui reads live in the app
+// modules that own that wiring now (app/host.js, app/desktop.js).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const src = read('src/main/main.js');
 
-// References to created services (windows, the shell, the tray, the updater…): allowed.
-const SERVICE_REFS = [
-  'demoWin', 'desktopShell', 'overlay', 'overlayCtl', 'powerWatch',
-  'settings', 'tray', 'updates', 'workAreas', 'features',
-];
+test('main.js: the composition root fits in 150 lines', () => {
+  const lines = (src.match(/\n/g) || []).length;
+  assert.ok(lines <= 150, `main.js is ${lines} lines`);
+});
 
-test('main.js: no module-level mutable let beyond service references', () => {
-  const lets = [...src.matchAll(/^let\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]).sort();
-  assert.deepEqual(lets, [...SERVICE_REFS].sort());
+test('main.js: no module-level mutable let', () => {
+  const lets = [...src.matchAll(/^let\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+  assert.deepEqual(lets, []);
 });
 
 test('main.js: the store carries config/session/ui; the config goes through the repo', () => {
@@ -34,12 +36,14 @@ test('main.js: the store carries config/session/ui; the config goes through the 
   assert.deepEqual(legacy, [], 'config.* leftovers: must go through configRepo');
 });
 
-test('main.js: the migrated state is read from the store', () => {
-  assert.match(src, /store\.get\(\)\.ui/);
-  assert.match(src, /store\.get\(\)\.session/);
-  assert.match(src, /store\.update\('session', \{ frame \}\)/);
-  assert.match(src, /store\.update\('session', \{ windows \}\)/);
+test('the migrated state is read from the store where its wiring lives', () => {
+  const host = read('src/main/app/host.js');
+  const desktop = read('src/main/app/desktop.js');
+  assert.match(host, /store\.get\(\)\.ui/);
+  assert.match(desktop, /store\.get\(\)\.session/);
+  assert.match(desktop, /store\.update\('session', \{ frame \}\)/);
+  assert.match(desktop, /store\.update\('session', \{ windows \}\)/);
   // the model list lives in the store still; its writer moved into the chat feature
-  const chat = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'features', 'chat', 'models.js'), 'utf8');
+  const chat = read('src/main/features/chat/models.js');
   assert.match(chat, /store\.update\('ui', \{ chatModels/);
 });

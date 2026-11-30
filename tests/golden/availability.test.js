@@ -102,9 +102,9 @@ test('quit: stop() reaches a broadcasting subscriber, and stopped is all it says
   assert.deepEqual(seen, ['stopped'], 'teardown says exactly one thing: skipping it silences the lot');
 });
 
-test('main does not broadcast on the shell\'s teardown', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'main', 'main.js'), 'utf8');
+test('the desktop does not broadcast on the shell\'s teardown', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'main', 'app', 'desktop.js'), 'utf8');
   const line = src.split('\n').find((l) => l.includes('health.subscribe') && l.includes('broadcastConfig'));
-  assert.ok(line, 'the shell health → broadcast subscription is gone');
+  assert.ok(line, 'the shell health → broadcast subscription must exist');
   assert.match(line, /h\.state !== 'stopped'/, 'broadcasting on stopped throws out of will-quit');
 });

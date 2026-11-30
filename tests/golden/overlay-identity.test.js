@@ -9,17 +9,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'main', 'main.js'), 'utf8');
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8');
+const src = read('src/main/app/desktop.js');
 
 test('main tells the shell who the overlay is, with pid, title and the X id where it applies', () => {
   const at = src.indexOf('function createOverlay()');
   assert.ok(at >= 0);
-  const fn = src.slice(at, src.indexOf('\n}', at));
+  const fn = src.slice(at, src.indexOf('\n  }', at));
   assert.match(fn, /desktopShell\.overlay\.identity\(\{ pid: process\.pid, title: OVERLAY_TITLE, xid/);
   assert.match(fn, /envFacts\.server === 'x11' \|\| envFacts\.server === 'xwayland'/);
 });
 
 test('the identity is set before the shell starts, so the first hello already carries it', () => {
-  assert.ok(src.indexOf('createOverlay();') >= 0);
-  assert.ok(src.indexOf('createOverlay();') < src.indexOf('desktopShell.start();'));
+  const main = read('src/main/main.js');
+  assert.ok(main.indexOf('desktop.create()') >= 0);
+  assert.ok(main.indexOf('desktop.create()') < main.indexOf('desktop.start()'));
 });

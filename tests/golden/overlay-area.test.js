@@ -58,13 +58,13 @@ test('the inputs are never touched', () => {
   assert.deepEqual(known, { x: 0, y: 32, w: 1920, h: 1048 });
 });
 
-test('main.js takes the area from the port, and asks it again when up or the displays change', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'main', 'main.js'), 'utf8');
-  assert.match(src, /require\(['"]\.\/platform\/shell\/work-area['"]\)/);
+test('the desktop takes the area from the port, and asks it again when up or the displays change', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'main', 'app', 'desktop.js'), 'utf8');
+  assert.match(src, /require\(['"]\.\.\/platform\/shell\/work-area['"]\)/);
   assert.match(src, /createWorkArea\(\{ shell: desktopShell \}\)/);
   const at = src.indexOf('function overlayArea()');
   assert.ok(at >= 0);
-  const fn = src.slice(at, src.indexOf('\n}', at));
+  const fn = src.slice(at, src.indexOf('\n  }', at));
   assert.match(fn, /overlayAreaFor\(display, configRepo\.load\(\)\.rest, workAreas\?\.get\(display\.id\) \?\? null\)/);
   assert.doesNotMatch(fn, /rest === 'taskbar'/); // the computation lives in the module now
   assert.match(src, /workAreas\.refresh\(displays\(\)\.map\(\(d\) => d\.id\)\)/);
