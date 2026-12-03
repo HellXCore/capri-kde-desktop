@@ -79,6 +79,7 @@ const envFacts = v.obj({
   desktop: v.oneOf(['kde', 'other']),
   plasma: nullable(v.oneOf([6])),
   ozone: nullable(v.oneOf(['x11', 'wayland'])),
+  kwinUnits: v.oneOf(['system', 'client']),
 });
 const caps = v.obj({
   tier: v.oneOf([1, 2]),

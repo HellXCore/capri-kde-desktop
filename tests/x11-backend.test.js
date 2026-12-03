@@ -333,7 +333,7 @@ test('agent: hello selects x11, ready carries its report, a frame crosses, shutd
   host.send(encode({
     kind: 'cmd', type: 'hello',
     payload: {
-      env: { server: 'x11', desktop: 'other', plasma: null, ozone: null },
+      env: { server: 'x11', desktop: 'other', plasma: null, ozone: null, kwinUnits: 'system' },
       displays: DISPLAYS,
       overlay: { pid: 4242, title: 'capri-overlay', xid: 0x4400002 },
     },

@@ -174,6 +174,19 @@ test('nullable fields take null and the value alike', () => {
   assert.equal(decode(encode({ kind: 'evt', type: 'fact', payload: { ...FACT, plug: null } })).payload.plug, null);
 });
 
+test('envFacts: kwinUnits is a closed fact on the wire', () => {
+  const hello = (env) => ({
+    v: 1, kind: 'cmd', type: 'hello',
+    payload: { env, displays: [DISPLAY], overlay: { pid: 4242, title: 'capri-overlay', xid: null } },
+  });
+  assert.equal(decode(hello({ ...ENV, kwinUnits: 'client' })).payload.env.kwinUnits, 'client');
+  assert.equal(refusal(hello({ ...ENV, kwinUnits: 'logical' })).code, 'invalid');
+  assert.equal(refusal(hello({ ...ENV, kwinUnits: 5 })).code, 'invalid');
+  const without = { ...ENV };
+  delete without.kwinUnits;
+  assert.equal(refusal(hello(without)).code, 'invalid'); // host and agent ship together: the fact is required
+});
+
 test('decode never touches what it was handed', () => {
   const raw = Object.freeze({
     v: 1, kind: 'evt', type: 'frame',

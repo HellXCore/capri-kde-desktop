@@ -157,9 +157,9 @@ function createHost({
     },
     render: ({ value }) => {
       if (configRepo.load().render === value) return;
-      configRepo.save({ render });
+      configRepo.save({ render: value });
       app.relaunch();
-      app.exit(0);
+      app.quit();
     },
     autostart: (args, item) => {
       app.setLoginItemSettings({ ...loginItemOptions(), openAtLogin: item.checked });

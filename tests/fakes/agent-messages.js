@@ -14,7 +14,7 @@ const DISPLAY = {
   workArea: { x: 0, y: 0, w: 1920, h: 1040 },
   scale: 1,
 };
-const ENV = { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null };
+const ENV = { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null, kwinUnits: 'system' };
 const CAPS = {
   tier: 1, backend: 'kwin', windows: true, pointer: true,
   apps: { list: true, close: true }, hotkey: true,

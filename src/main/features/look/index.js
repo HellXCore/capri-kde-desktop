@@ -16,7 +16,7 @@ const { randomUUID } = require('node:crypto');
  *   store: Store, shell: DesktopShell, clock: Clock, config: ConfigRepo,
  *   llm: any, ollama: any, chat: any, nativeImage: any,
  *   host: {
- *     targetDisplay: () => any,
+ *     shellDisplay: () => any, // the target screen in the shell's own shape (DisplayInfo on the port)
  *     displays: () => any[],
  *     cpus: () => Array<{ times: { user: number, nice: number, sys: number, idle: number, irq: number } }>,
  *   },
@@ -29,7 +29,7 @@ function createLook({ store, shell, clock, config, llm, ollama, chat, nativeImag
 
   // 1280 px wide at most: enough to read, light to send.
   async function snapScreen() {
-    const raw = await shell.os.screenshot({ display: host.targetDisplay(), multi: host.displays().length > 1 });
+    const raw = await shell.os.screenshot({ display: host.shellDisplay(), multi: host.displays().length > 1 });
     if (!raw) throw new Error('no picture of the screen');
     // The agent shell resolves a PNG Buffer (port contract); the legacy one a nativeImage. Normalise here.
     const shot = Buffer.isBuffer(raw) ? nativeImage.createFromBuffer(raw) : raw;

@@ -8,7 +8,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toLocal, intersects, contains, pxToDip, dipToPx } = require('../src/main/core/geometry');
+const { toLocal, intersects, contains, pxToDip, dipToPx, displayInfoOf } = require('../src/main/core/geometry');
+const { encode, decode } = require('../src/main/platform/agent/protocol');
 
 // A full DisplayInfo; geometry reads bounds and scale only.
 let nextId = 1;
@@ -201,4 +202,50 @@ test('property: mixed scales, a centre inside a monitor round-trips', () => {
       within1px(dipToPx(pxToDip(r, displays), displays), r, `${s1}/${s2}, rect ${i}`);
     }
   }
+});
+
+// ---------- the Electron shape boundary ----------
+
+test('displayInfoOf: Electron\'s Display becomes the port\'s DisplayInfo, nothing else rides along', () => {
+  const electron = {
+    id: 7,
+    bounds: { x: -1920, y: -200, width: 1280, height: 720 },
+    workArea: { x: -1920, y: -200, width: 1280, height: 680 },
+    scaleFactor: 1.5,
+    size: { width: 1280, height: 720 }, // Electron's extra fields must not reach the port
+    rotation: 0,
+  };
+  const before = JSON.stringify(electron);
+  assert.deepEqual(displayInfoOf(electron), {
+    id: 7,
+    bounds: { x: -1920, y: -200, w: 1280, h: 720 },
+    workArea: { x: -1920, y: -200, w: 1280, h: 680 },
+    scale: 1.5,
+  });
+  assert.equal(JSON.stringify(electron), before); // the input is untouched
+  const bare = { id: 1, bounds: { x: 0, y: 0, width: 100, height: 80 }, workArea: { x: 0, y: 0, width: 100, height: 80 } };
+  assert.equal(displayInfoOf(bare).scale, 1); // no scaleFactor reads as 1
+});
+
+test('displayInfoOf: the mapped display fits the wire; the raw Electron shape is what it refuses', () => {
+  const raw = {
+    id: 2,
+    bounds: { x: 1920, y: 0, width: 1280, height: 720 },
+    workArea: { x: 1920, y: 0, width: 1280, height: 680 },
+    scaleFactor: 1.5,
+  };
+  const info = displayInfoOf(raw);
+  const env = { server: 'x11', desktop: 'other', plasma: null, ozone: null, kwinUnits: 'system' };
+  const hello = encode({ kind: 'cmd', type: 'hello', payload: { env, displays: [info], overlay: { pid: 4242, title: 'capri-overlay', xid: null } } });
+  assert.deepEqual(decode(hello).payload.displays, [info]);
+  const shot = encode({ kind: 'req', type: 'os.screenshot', id: 1, payload: { display: info, multi: false } });
+  assert.deepEqual(decode(shot).payload.display, info);
+  // the bug this mapper exists for: Electron's own display never fitted the strict schema
+  assert.throws(
+    () => encode({ kind: 'req', type: 'os.screenshot', id: 1, payload: { display: raw, multi: false } }),
+    { code: 'invalid' },
+  );
+  // and the mapped pair converts by the golden numbers (px-to-dip table, second monitor at 150 %)
+  const one = displayInfoOf({ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 }, scaleFactor: 1 });
+  assert.deepEqual(pxToDip({ x: 3000, y: 150, w: 900, h: 600 }, [one, info]), { x: 2000, y: 100, w: 600, h: 400 });
 });

@@ -110,4 +110,18 @@ function dipToPx(r, displays) {
   };
 }
 
-module.exports = { toLocal, intersects, contains, pxToDip, dipToPx };
+/** @typedef {{ x: number, y: number, width: number, height: number }} ElectronRect */
+
+/**
+ * Electron's Display (its structural shape, no Electron import) -> the port's DisplayInfo.
+ * A shape boundary only ({width,height} -> {w,h}, scaleFactor -> scale); no space conversion.
+ * @param {{ id: number, bounds: ElectronRect, workArea: ElectronRect, scaleFactor?: number }} d
+ * @returns {DisplayInfo}
+ */
+const displayInfoOf = (d) => {
+  /** @param {ElectronRect} r */
+  const rect = (r) => ({ x: r.x, y: r.y, w: r.width, h: r.height });
+  return { id: d.id, bounds: rect(d.bounds), workArea: rect(d.workArea), scale: d.scaleFactor || 1 };
+};
+
+module.exports = { toLocal, intersects, contains, pxToDip, dipToPx, displayInfoOf };

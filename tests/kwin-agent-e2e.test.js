@@ -14,7 +14,7 @@ const { Bus } = require('../src/main/platform/agent/lib/dbus-mini');
 const { createKwinBackend } = require('../src/main/platform/agent/backends/kwin');
 
 const FAKE = path.join(__dirname, 'fakes', 'kwin-fake.js');
-const ENV = { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null };
+const ENV = { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null, kwinUnits: 'system' };
 const clock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
 const silent = { debug() {}, info() {}, warn() {}, error() {} };
 

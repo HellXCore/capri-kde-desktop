@@ -61,7 +61,7 @@ test('the forked agent: a burst leaves first and last, the beat runs, shutdown l
 });
 
 test('the build\'s generic backend, forked: the Tier 2 report, typed refusals, a clean let-go', { timeout: 15000 }, async (t) => {
-  const env = { server: 'wayland', desktop: 'other', plasma: null, ozone: null };
+  const env = { server: 'wayland', desktop: 'other', plasma: null, ozone: null, kwinUnits: 'system' };
   const expected = describeGeneric(env);
   const launcher = forkLauncher(ENTRY);
   const shell = createAgentShell({ launcher, entry: ENTRY, env, expected, clock: realClock, log: silent });

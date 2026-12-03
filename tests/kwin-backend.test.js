@@ -28,8 +28,8 @@ const { encode, decode } = require('../src/main/platform/agent/protocol');
 const ROOT = path.resolve(__dirname, '..');
 const silent = { debug() {}, info() {}, warn() {}, error() {} };
 const flush = () => new Promise((r) => setImmediate(r));
-const KWIN_ENV = { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null };
-const XWAYLAND_ENV = { server: 'xwayland', desktop: 'kde', plasma: 6, ozone: 'x11' };
+const KWIN_ENV = { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null, kwinUnits: 'system' };
+const XWAYLAND_ENV = { server: 'xwayland', desktop: 'kde', plasma: 6, ozone: 'x11', kwinUnits: 'system' };
 
 const dirs = [];
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-kwin-')); dirs.push(d); return d; };
@@ -591,6 +591,75 @@ test('agent: hello selects kwin, ready carries its report, a frame crosses, shut
   assert.deepEqual(exits, [1]);
   assert.equal(clock.pending, 0);
   void agent;
+});
+
+// ---------- the scaling policy: a fact from hello, not the process env ----------
+
+// The kwin-units golden: one 800x600 window at 100,80 on a 2x output. 'system' keeps KWin's
+// logical pixels (they are the X screen's); 'client' multiplies by the output's scale.
+const UNITS_PAYLOAD = {
+  v: 2,
+  root: { active: 10, stacking: [10], desktop: null },
+  infos: { 10: { types: [], state: [], desktop: null, pid: 5 } },
+  rects: { 10: { x: 100, y: 80, w: 800, h: 600 } },
+  outputs: [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }],
+  self: { x: 0, y: 0, w: 1920, h: 1040 },
+  ai: [],
+};
+const SYSTEM_RECT = { x: 100, y: 80, w: 800, h: 600 };
+const CLIENT_RECT = { x: 200, y: 160, w: 1600, h: 1200 };
+
+// One whole agent in this process, its kwin backend on the fake bus, the factory left at its
+// production default (the process env). The knob and the fact in hello are set independently:
+// the fact is the policy; the knob must not reach the backend on its own.
+async function unitsFrame({ env, knob }) {
+  const had = Object.hasOwn(process.env, 'CAPRI_KWIN_UNITS');
+  const was = process.env.CAPRI_KWIN_UNITS;
+  if (knob === undefined) delete process.env.CAPRI_KWIN_UNITS;
+  else process.env.CAPRI_KWIN_UNITS = knob;
+  const clock = createFakeClock();
+  const [host, far] = memoryPair();
+  const seen = [];
+  host.onMessage((raw) => seen.push(raw));
+  const bus = createFakeBus({});
+  const agent = startAgent({
+    transport: far, clock, log: silent,
+    backends: { kwin: () => createKwinBackend({ connect: async () => bus, scriptDir: tmp() }) },
+    onExit: () => {},
+  });
+  try {
+    host.send(encode({
+      kind: 'cmd', type: 'hello',
+      payload: { env: { ...XWAYLAND_ENV, ...env }, displays: [], overlay: { pid: 4242, title: 'capri-overlay', xid: null } },
+    }));
+    await flush(); await flush();
+    await bus.deliver('Update', [JSON.stringify(UNITS_PAYLOAD)]);
+    await flush();
+    const frame = seen.find((m) => m.type === 'frame');
+    assert.ok(frame, 'the agent reported no frame');
+    return frame.payload.wins[0].rect;
+  } finally {
+    host.send(encode({ kind: 'cmd', type: 'shutdown', payload: {} }));
+    await flush();
+    await agent.stop();
+    if (had) process.env.CAPRI_KWIN_UNITS = was;
+    else delete process.env.CAPRI_KWIN_UNITS;
+  }
+}
+
+test('units through the agent: hello says client — rects scaled by the output, knob unset', async () => {
+  assert.deepEqual(await unitsFrame({ env: { kwinUnits: 'client' }, knob: undefined }), CLIENT_RECT);
+});
+
+test('units through the agent: hello says system — rects pass through even with the knob set', async () => {
+  assert.deepEqual(await unitsFrame({ env: { kwinUnits: 'system' }, knob: 'physical' }), SYSTEM_RECT);
+});
+
+test('units through the agent: native Wayland logical pixels are DIPs, never scaled', async () => {
+  assert.deepEqual(
+    await unitsFrame({ env: { server: 'wayland', ozone: null, kwinUnits: 'client' }, knob: 'physical' }),
+    SYSTEM_RECT,
+  );
 });
 
 // ---------- the agent script ----------

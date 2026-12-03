@@ -8,7 +8,7 @@
 
 /** @typedef {'wayland'|'xwayland'|'x11'|'none'} Server */
 /** @typedef {'kde'|'other'} Desktop */
-/** @typedef {{ server: Server, desktop: Desktop, plasma: 6|null, ozone: 'x11'|'wayland'|null }} EnvFacts */
+/** @typedef {{ server: Server, desktop: Desktop, plasma: 6|null, ozone: 'x11'|'wayland'|null, kwinUnits: 'system'|'client' }} EnvFacts */
 
 /**
  * @param {{ env: Record<string, string|undefined>, ozone: 'x11'|'wayland'|null, electronMajor: number }} i
@@ -24,7 +24,11 @@ function detectEnv({ env, ozone, electronMajor }) {
   const isKde = /KDE/i.test(env.XDG_CURRENT_DESKTOP || '');
   // Only Plasma 6 is the targeted desktop; 5 and anything else are left to honest degradation.
   const plasma = isKde && Number(env.KDE_SESSION_VERSION) === 6 ? 6 : null;
-  return { server, desktop: isKde ? 'kde' : 'other', plasma, ozone };
+  // How KWin scales XWayland clients: 'system' — it scales them itself, so its logical pixels
+  // are the X screen's pixels; 'client' (CAPRI_KWIN_UNITS=physical) — the clients scale themselves.
+  // A policy fact like the rest: backends read it from hello, never from the environment.
+  const kwinUnits = env.CAPRI_KWIN_UNITS === 'physical' ? 'client' : 'system';
+  return { server, desktop: isKde ? 'kde' : 'other', plasma, ozone, kwinUnits };
 }
 
 /**

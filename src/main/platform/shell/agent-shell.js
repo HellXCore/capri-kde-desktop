@@ -221,11 +221,15 @@ function createAgentShell({
     }));
   };
 
+  // The compositor may round a fractional placement by a pixel; that is still the place asked for.
+  /** @param {DipRect} a @param {DipRect} b @returns {boolean} */
+  const near = (a, b) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1
+    && Math.abs(a.w - b.w) <= 1 && Math.abs(a.h - b.h) <= 1;
+  
   /** @param {DipRect} confirmed */
   const confirm = (confirmed) => {
     for (const w of [...placing]) {
-      const r = w.rect;
-      if (r.x !== confirmed.x || r.y !== confirmed.y || r.w !== confirmed.w || r.h !== confirmed.h) continue;
+      if (!near(w.rect, confirmed)) continue;
       placing.delete(w);
       clock.clearTimeout(w.timer);
       w.resolve(confirmed);

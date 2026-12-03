@@ -20,7 +20,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 const cmd = (type, payload) => encode({ kind: 'cmd', type, payload });
 const req = (id, type, payload) => encode({ kind: 'req', type, id, payload });
 const HELLO = { env: ENV, displays: [DISPLAY], overlay: { pid: 4242, title: 'capri-overlay', xid: null } };
-const GENERIC_ENV = { server: 'wayland', desktop: 'other', plasma: null, ozone: null };
+const GENERIC_ENV = { server: 'wayland', desktop: 'other', plasma: null, ozone: null, kwinUnits: 'system' };
 
 function make({ backend = createFakeBackend(), backends, ...opts } = {}) {
   const clock = createFakeClock();

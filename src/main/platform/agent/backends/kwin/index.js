@@ -101,12 +101,15 @@ function createKwinBackend({ connect, scriptDir, shapeFactory = createShape, env
   return {
     id: 'kwin',
     // before start there are no facts yet: the native row, the default strategy
-    describe: () => describeKwin(facts || { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null }),
+    describe: () => describeKwin(facts || { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null, kwinUnits: 'system' }),
     /** @param {BackendContext} c */
     async start(c) {
       ctx = c;
       facts = c.env;
-      xwaylandScale = env.CAPRI_KWIN_UNITS === 'physical' ? 'client' : 'system';
+      // The scaling policy is a fact from hello (core/env.js reads the knob); the process env
+      // handed to this factory carries only debug toggles. It applies through XWayland only:
+      // natively KWin's logical pixels are DIPs already, whatever the knob says.
+      xwaylandScale = c.env.server === 'xwayland' && c.env.kwinUnits === 'client' ? 'client' : 'system';
       watch = createKwinWatch({
         connect: connect || c.connectBus,
         clock: c.clock,

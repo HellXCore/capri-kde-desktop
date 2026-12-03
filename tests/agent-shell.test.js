@@ -199,6 +199,33 @@ test('placement resolves when the compositor confirms it, and is replayed after 
   await m.shell.stop();
 });
 
+// Confirming a placement. KWin rounds a fractional placement by a pixel, and that is still
+// the place asked for; two pixels away is somewhere else. Red before the tolerance: an answer off
+// by one never matched, so every fractional placement waited out the 5 s timeout (the controller
+// had already fallen back at its own 1500 ms) and was never confirmed.
+test('placement: a confirmation rounded by a pixel resolves; two pixels away times out', async () => {
+  const m = make();
+  await m.shell.start();
+  const rect = { x: 10, y: 20, w: 300, h: 200 };
+
+  // ±1 on every field: the promise resolves, and with the confirmed rect — the real place
+  const rounded = { x: 11, y: 19, w: 299, h: 201 };
+  let confirmed = null;
+  const near = m.shell.overlay.request(rect).then((r) => { confirmed = r; return r; });
+  m.control('fake.actual', { rect: rounded });
+  await flush();
+  assert.deepEqual(confirmed, rounded); // was null: strict equality refused the rounded place
+  await near;
+
+  // ±2 on one field: not the place asked for — the wait goes on and ends in timeout
+  const far = m.shell.overlay.request(rect);
+  m.control('fake.actual', { rect: { x: 12, y: 20, w: 300, h: 200 } });
+  await flush();
+  m.clock.advance(5000);
+  await assert.rejects(far, { code: 'timeout' });
+  await m.shell.stop();
+});
+
 test('stop() is final: everything after it is refused with stopped', async () => {
   const m = make();
   await m.shell.start();

@@ -87,11 +87,29 @@ test('desktop and plasma: KDE by name, Plasma 6 only by its version', () => {
   }
 });
 
-test('the facts are exactly server, desktop, plasma, ozone; ozone is echoed as given', () => {
+// [CAPRI_KWIN_UNITS, kwinUnits]: only the exact knob value selects client scaling
+const UNITS_TABLE = [
+  [undefined, 'system'],
+  ['', 'system'],
+  ['physical', 'client'],
+  ['logical', 'system'],
+  ['client', 'system'],
+  ['PHYSICAL', 'system'],
+];
+
+test('kwinUnits: the XWayland scaling policy is a fact, read here and nowhere else', () => {
+  for (const [knob, want] of UNITS_TABLE) {
+    const env = { XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0' };
+    if (knob !== undefined) env.CAPRI_KWIN_UNITS = knob;
+    assert.equal(detectEnv({ env, ozone: 'wayland', electronMajor: 44 }).kwinUnits, want, String(knob));
+  }
+});
+
+test('the facts are exactly server, desktop, plasma, ozone, kwinUnits; ozone is echoed as given', () => {
   const env = { XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0', XDG_CURRENT_DESKTOP: 'KDE', KDE_SESSION_VERSION: '6' };
   for (const ozone of OZONE) {
     const facts = detectEnv({ env, ozone, electronMajor: 44 });
-    assert.deepEqual(Object.keys(facts).sort(), ['desktop', 'ozone', 'plasma', 'server']);
+    assert.deepEqual(Object.keys(facts).sort(), ['desktop', 'kwinUnits', 'ozone', 'plasma', 'server']);
     assert.equal(facts.ozone, ozone);
   }
 });
@@ -99,6 +117,6 @@ test('the facts are exactly server, desktop, plasma, ozone; ozone is echoed as g
 test('a pure function: the same input gives the same facts, the env object is left as it is', () => {
   const env = Object.freeze({ XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0', DISPLAY: ':0', XDG_CURRENT_DESKTOP: 'KDE', KDE_SESSION_VERSION: '6' });
   const a = detectEnv({ env, ozone: null, electronMajor: 44 });
-  assert.deepEqual(a, { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null });
+  assert.deepEqual(a, { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null, kwinUnits: 'system' });
   assert.deepEqual(detectEnv({ env, ozone: null, electronMajor: 44 }), a);
 });

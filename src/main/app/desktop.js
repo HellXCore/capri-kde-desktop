@@ -11,8 +11,10 @@ const { createLegacyShell } = require('../platform/shell/legacy-shell');
 const { createWorkArea, overlayAreaFor } = require('../platform/shell/work-area');
 const { toRendererPayload } = require('../platform/shell/frames');
 const { createOverlayController } = require('./overlay-window');
+const { createHotkeys } = require('./hotkeys');
 const { createInputRegion: createXShape } = require('../linux/x11-input');
 const { availability } = require('../core/availability');
+const { displayInfoOf } = require('../core/geometry');
 const adapters = require('../adapters');
 const inputRegion = require('../linux/input-region');
 const linuxShot = require('../linux/screenshot');
@@ -31,6 +33,7 @@ function createDesktop({
   let overlayCtl = null;
   let desktopShell = null;
   let workAreas = null;
+  let hotkeys = null;
 
   // Your screens. In --dev with CAPRI_SCREENS=2 and only one screen, it's cut in two halves side
   // by side, to try her going from one to the other without a second monitor.
@@ -154,6 +157,9 @@ function createDesktop({
       ? overlay.getNativeWindowHandle().readUInt32LE(0) || null
       : null;
     desktopShell.overlay.identity({ pid: process.pid, title: OVERLAY_TITLE, xid });
+    // Said before start() too: the first hello carries the screens, so the backend converts
+    // its very first frame (an empty list would pass X pixels through as DIPs).
+    desktopShell.setDisplays(displays().map(displayInfoOf));
     const server = caps.facts.server;
     const kind = overlayCtl.inputKind();
     const ceiling = caps.mechanisms().input;
@@ -193,6 +199,12 @@ function createDesktop({
     // quit, when her window may already be destroyed — sending to it throws.
     desktopShell.health.subscribe((h) => { if (h.state !== 'stopped') host().broadcastConfig(); });
     desktopShell.control.onHotkey.subscribe((id) => { if (id === 'stow') host().toggleVisible(); });
+    // The agent path's stow shortcut (P1-2): the platform owns it while ready and able, Electron
+    // stands in otherwise. LegacyShell keeps its own handover until it is removed, so this is wired
+    // only for the agent — applying it to the legacy shell would unregister the legacy fallback.
+    if (useAgent) {
+      hotkeys = createHotkeys({ shell: desktopShell, globalShortcut, onStow: () => host().toggleVisible() });
+    }
     desktopShell.health.subscribe((h) => {
       if (h.state !== 'ready') return;
       refreshWorkAreas(); // the platform may know the work area better once it is up
@@ -210,6 +222,7 @@ function createDesktop({
     });
     // a screen plugged in, unplugged, or rearranged: her window fitted again, and she learns of it
     const screensChanged = () => {
+      desktopShell.setDisplays(displays().map(displayInfoOf));
       overlayCtl?.fit();
       desktopShell?.refresh();
       host().refreshSessionFacts();
@@ -225,7 +238,7 @@ function createDesktop({
     create: createOverlay,
     wire,
     start: () => desktopShell.start(),
-    stop: () => desktopShell?.stop(),
+    stop: () => { hotkeys?.stop(); return desktopShell?.stop(); },
     close: () => overlayCtl?.close(),
     shell: () => desktopShell,
     ctl: () => overlayCtl,
@@ -233,6 +246,9 @@ function createDesktop({
     cursor: () => desktopShell.cursor(),
     availableNow: () => availability(desktopShell.caps(), desktopShell.health.last()?.state || 'idle'),
     displays, displayAt, targetDisplay, overlayArea, moveOverlay, refreshWorkAreas,
+    // The target screen in the shell's own shape: the port speaks DisplayInfo, the legacy
+    // screenshot stack still takes Electron's own display.
+    shellDisplay: () => (useAgent ? displayInfoOf(targetDisplay()) : targetDisplay()),
   };
 }
 

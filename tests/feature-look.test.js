@@ -11,6 +11,9 @@ const { createFakeClock } = require('./fakes/fake-clock');
 
 const flush = () => new Promise((r) => setImmediate(r));
 
+// The target screen in the port's shape: what host.shellDisplay hands the shell.
+const DISPLAY = { id: 7, bounds: { x: 0, y: 0, w: 1920, h: 1080 }, workArea: { x: 0, y: 0, w: 1920, h: 1040 }, scale: 1 };
+
 function make({ provider = 'ollama', canSee = true, shot, width = 800, llmChat, models = ['m1'], cpus } = {}) {
   const clock = createFakeClock();
   const store = createStore({
@@ -40,7 +43,7 @@ function make({ provider = 'ollama', canSee = true, shot, width = 800, llmChat, 
     store, shell, clock, config: { load: () => config }, llm, ollama, chat,
     nativeImage: { createFromBuffer: () => image },
     host: {
-      targetDisplay: () => ({ id: 7 }), displays: () => [{ id: 7 }],
+      shellDisplay: () => DISPLAY, displays: () => [DISPLAY],
       cpus: cpus || (() => [{ times: { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 } }]),
     },
   });
@@ -51,7 +54,7 @@ test('look: snap asks the shell for her screen; say speaks about it once, then i
   const m = make();
   const snapped = await m.look.snap();
   assert.equal(snapped.ok, true);
-  assert.deepEqual(m.calls.shots, [{ display: { id: 7 }, multi: false }]);
+  assert.deepEqual(m.calls.shots, [{ display: DISPLAY, multi: false }]);
   const said = await m.look.say({ id: snapped.id, persona: 'p', prompt: 'q' });
   assert.deepEqual(said, { ok: true, text: 'looks nice', model: 'm1' });
   // ollama: the picture rides as images, base64 JPEG

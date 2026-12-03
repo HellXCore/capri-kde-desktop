@@ -106,7 +106,9 @@ function main() {
     host.refreshSessionFacts();
     tray = host.createTray({ Tray, Menu, nativeImage, iconPath: path.join(ROOT, 'assets', 'icons', 'tray.png') });
     desktop.wire();
-    desktop.start();
+    // A shell that refuses to start (a protocol or backend mismatch, a quit before the first
+    // ready) has already said 'failed' on its health channel; she runs without the platform.
+    desktop.start().catch((err) => console.error(`[capri] platform shell: ${err.message}`));
     if (!SMOKE) {
       bridge = createBridge({
         port: PORT, clock, log: createLogger({ scope: 'bridge' }),

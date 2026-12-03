@@ -39,6 +39,7 @@ function createFeatures({
     settingsUpdate: () => settings()?.update(),
     progress: (payload) => desktop.overlay()?.webContents.send('setup:progress', payload),
     targetDisplay: desktop.targetDisplay,
+    shellDisplay: desktop.shellDisplay,
     displays: desktop.displays,
     home: () => app.getPath('home'),
     chooseFolder: async (defaultPath) => {

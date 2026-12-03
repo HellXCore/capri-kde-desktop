@@ -40,7 +40,7 @@ function createGenericBackend() {
   return {
     id: 'generic',
     // before start there are no facts yet: the display-less row, the most honest nothing
-    describe: () => describeGeneric(env || { server: 'none', desktop: 'other', plasma: null, ozone: null }),
+    describe: () => describeGeneric(env || { server: 'none', desktop: 'other', plasma: null, ozone: null, kwinUnits: 'system' }),
     /** @param {BackendContext} ctx */
     async start(ctx) { env = ctx.env; },
     async stop() { env = null; },
