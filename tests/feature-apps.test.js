@@ -26,7 +26,7 @@ function make({ launch = {}, files = {} } = {}) {
   const filesMod = {
     search: async (q) => { calls.files.push(['search', q]); return [{ path: '/a' }]; },
     open: async (f, o) => { calls.files.push(['open', f, o]); },
-    screenshot: async (d, o) => { calls.files.push(['shot', d, o]); return { path: '/s.png' }; },
+    screenshot: async () => { calls.files.push(['shot']); return { path: '/s.png' }; },
     ...files,
   };
   const feature = createApps({
@@ -73,5 +73,5 @@ test('apps: files search, open and screenshot go through the files service', asy
   assert.equal(await m.feature.openFile({ file: '/a', reveal: true }), true);
   assert.deepEqual(m.calls.files.at(-1), ['open', '/a', { reveal: true }]);
   assert.deepEqual(await m.feature.screenshot(), { path: '/s.png' });
-  assert.deepEqual(m.calls.files.at(-1), ['shot', { id: 7 }, { methods: m.fake.shell.caps().screenshot }]);
+  assert.deepEqual(m.calls.files.at(-1), ['shot']);
 });

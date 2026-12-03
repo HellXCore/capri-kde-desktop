@@ -113,7 +113,6 @@ function make(t, { useAgent = true } = {}) {
   const desktop = createDesktop({
     app: electron.app, BrowserWindow, screen, globalShortcut, nativeTheme: null,
     clock, store, configRepo, envFacts: ENV,
-    caps: { facts: ENV, mechanisms: () => ({ input: 'xshape' }) },
     useAgent, dev: false, smoke: false, host: () => host,
   });
   t.after(async () => { await desktop.stop(); await flush(); });

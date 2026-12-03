@@ -1,38 +1,35 @@
 'use strict';
 
 // detectEnv (core/env.js): the environment as facts. The server it names must agree with the one
-// the running app detects today (capabilities.linuxSession) on every input of the golden matrix —
-// 'none' where that one says null. Plasma is 6 only for a KDE desktop that says version 6.
+// the legacy pipeline detected, frozen as data before its removal (D4:
+// golden/fixtures/env-server.json) — 'none' where that one said null. Plasma is 6 only for a KDE
+// desktop that says version 6.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { detectEnv } = require('../src/main/core/env');
-const { linuxSession } = require('../src/main/capabilities');
+const MATRIX = require('./golden/fixtures/env-server.json');
 
-// The golden matrix's domain (capabilities-golden.test.js): 5 x 3 x 3 environments, each under
-// 3 ozone flags and 4 Electron majors — 540 cases. undefined = absent, '' = present but empty.
-const XDG = [undefined, '', 'wayland', 'x11', 'tty'];
-const WL = [undefined, '', 'wayland-0'];
-const DISP = [undefined, '', ':0'];
-const OZONE = [null, 'wayland', 'x11'];
-const MAJORS = [0, 37, 38, 44];
-
-const envOf = (xdg, wl, disp) => {
+// The frozen matrix's domain: 5 x 3 x 3 environments, each under 3 ozone flags and 4 Electron
+// majors — 540 cases. null = the variable is absent, '' = present but empty.
+const envOf = ([xdg, wl, disp]) => {
   const env = {};
-  if (xdg !== undefined) env.XDG_SESSION_TYPE = xdg;
-  if (wl !== undefined) env.WAYLAND_DISPLAY = wl;
-  if (disp !== undefined) env.DISPLAY = disp;
+  if (xdg !== null) env.XDG_SESSION_TYPE = xdg;
+  if (wl !== null) env.WAYLAND_DISPLAY = wl;
+  if (disp !== null) env.DISPLAY = disp;
   return env;
 };
 
-test('server: agrees with linuxSession on the whole golden matrix (540 cases)', () => {
+test('server: the frozen legacy matrix (540 cases)', () => {
   let n = 0;
-  for (const xdg of XDG) for (const wl of WL) for (const disp of DISP) {
-    const env = envOf(xdg, wl, disp);
-    for (const ozone of OZONE) for (const electronMajor of MAJORS) {
-      const want = linuxSession(env, ozone, electronMajor) ?? 'none';
+  for (const row of MATRIX.rows) {
+    const env = envOf(row);
+    let i = 0;
+    for (const ozone of MATRIX.ozone) for (const electronMajor of MATRIX.majors) {
+      const want = row[3][i] ?? 'none';
       const facts = detectEnv({ env, ozone, electronMajor });
       assert.equal(facts.server, want, JSON.stringify({ env, ozone, electronMajor }));
+      i += 1;
       n += 1;
     }
   }
@@ -107,7 +104,7 @@ test('kwinUnits: the XWayland scaling policy is a fact, read here and nowhere el
 
 test('the facts are exactly server, desktop, plasma, ozone, kwinUnits; ozone is echoed as given', () => {
   const env = { XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0', XDG_CURRENT_DESKTOP: 'KDE', KDE_SESSION_VERSION: '6' };
-  for (const ozone of OZONE) {
+  for (const ozone of MATRIX.ozone) {
     const facts = detectEnv({ env, ozone, electronMajor: 44 });
     assert.deepEqual(Object.keys(facts).sort(), ['desktop', 'kwinUnits', 'ozone', 'plasma', 'server']);
     assert.equal(facts.ozone, ozone);

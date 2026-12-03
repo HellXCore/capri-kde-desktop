@@ -14,7 +14,6 @@ const { detectEnv, ozonePlatform } = require('./core/env');
 const { createStore } = require('./core/store');
 const { createConfigRepo } = require('./core/config');
 const { createLogger } = require('./core/log');
-const { createCapabilities } = require('./capabilities');
 const { assistant } = require('./assistants');
 const { registerProtocol, serveProtocol } = require('./app/protocol');
 const { createMemoryStore } = require('./app/memory');
@@ -28,7 +27,6 @@ const { createDemo } = require('./app/demo');
 const { createPowerWatch } = require('./app/power');
 const { createBridge } = require('./features/bridge');
 const { createDebugHandler } = require('./app/debug');
-const { Bus } = require('./linux/dbus-mini'); // legacy: the screensaver signal, until the agent owns it
 
 const llm = require('./llm');
 
@@ -39,16 +37,11 @@ const USE_AGENT = process.env.CAPRI_AGENT === '1';
 const PORT = Number(process.env.CAPRI_PORT) || 47823;
 const clock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
 
-// The environment is read once (core/env.js). The display line's prefix is pinned by scripts/bench-idle.js.
+// The environment is read once (core/env.js); the display line is written once the shell is up,
+// from these facts and the shell's own report. Its prefix is pinned by scripts/bench-idle.js.
 const ozone = ozonePlatform(app);
 const electronMajor = Number(String(process.versions.electron || '').split('.')[0]) || 0;
 const envFacts = detectEnv({ env: process.env, ozone, electronMajor });
-const caps = createCapabilities({ ozone });
-const forced = caps.facts.server !== envFacts.server || caps.facts.desktop !== envFacts.desktop;
-console.log(`[capri] display: ${caps.signature} (${caps.facts.server}/${caps.facts.desktop}`
-  + `${envFacts.plasma ? `, plasma ${envFacts.plasma}` : ''}`
-  + `${forced ? `, forced from ${envFacts.server}/${envFacts.desktop}` : ''}`
-  + `, ozone ${ozone || 'auto'}, electron ${process.versions.electron})`);
 
 // State: config mirrors the repository, session the desktop picture, ui what the windows show.
 const store = createStore({
@@ -83,16 +76,25 @@ function main() {
     serveProtocol({ protocol, net, root: ROOT, soundsDir: () => path.join(app.getPath('userData'), 'sounds') });
     desktop = createDesktop({
       app, BrowserWindow, screen, globalShortcut, nativeTheme, clock, store, configRepo,
-      envFacts, caps, useAgent: USE_AGENT, dev: DEV, smoke: SMOKE, host: () => host,
+      envFacts, useAgent: USE_AGENT, dev: DEV, smoke: SMOKE, host: () => host,
     });
     host = createHost({
-      app, shell, fs, store, configRepo, clock, desktop, llm, caps, root: ROOT, port: PORT,
+      app, shell, fs, store, configRepo, clock, desktop, llm, root: ROOT, port: PORT,
       features: () => features, demo: () => demo, settings: () => settings, tray: () => tray,
       power: () => powerWatch, updates: () => updates,
     });
     settings = host.createSettings({ BrowserWindow });
     updates = host.createUpdates({ app, smoke: SMOKE });
     desktop.create();
+    // The display line: the environment facts (core/env.js is their only source) and the backend
+    // the shell serves with. The mode names are the bench's session names, unchanged.
+    const reported = desktop.shell().caps();
+    const mode = envFacts.server === 'x11' || envFacts.server === 'none' ? envFacts.server
+      : envFacts.desktop === 'kde' ? `${envFacts.server}-kde`
+        : envFacts.server === 'wayland' ? 'wayland-generic' : 'xwayland-compat';
+    console.log(`[capri] display: ${mode} (${envFacts.server}/${envFacts.desktop}`
+      + `${envFacts.plasma ? `, plasma ${envFacts.plasma}` : ''}`
+      + `, backend ${reported.backend}, ozone ${ozone || 'auto'}, electron ${process.versions.electron})`);
     smoke = createSmoke({ app, configRepo, fs, BrowserWindow, settings: () => settings, overlay: () => desktop.overlay() });
     features = createFeatures({
       store, desktopShell: desktop.shell(), clock, configRepo, host, desktop, updates, memory,
@@ -125,7 +127,7 @@ function main() {
       app.once('will-quit', () => { bridge.stop(); });
     }
     powerWatch = createPowerWatch({
-      powerMonitor, app, connectBus: () => Bus.connect(),
+      powerMonitor, shell: desktop.shell(),
       onChange: () => host.sendPower(), onRearm: () => desktop.ctl()?.rearm(),
     });
   });

@@ -187,6 +187,18 @@ test('envFacts: kwinUnits is a closed fact on the wire', () => {
   assert.equal(refusal(hello(without)).code, 'invalid'); // host and agent ship together: the fact is required
 });
 
+test('the fact channel is a union: devices and lock, each branch closed', () => {
+  for (const locked of [true, false]) {
+    const wire = encode({ kind: 'evt', type: 'fact', payload: { kind: 'lock', locked } });
+    assert.deepEqual(decode(wire).payload, { kind: 'lock', locked });
+  }
+  assert.equal(refusal({ v: 1, kind: 'evt', type: 'fact', payload: { kind: 'lock' } }).code, 'invalid');
+  assert.equal(refusal({ v: 1, kind: 'evt', type: 'fact', payload: { kind: 'lock', locked: 'yes' } }).code, 'invalid');
+  assert.equal(refusal({ v: 1, kind: 'evt', type: 'fact', payload: { kind: 'lock', locked: true, extra: 1 } }).code, 'invalid');
+  assert.equal(refusal({ v: 1, kind: 'evt', type: 'fact', payload: { kind: 'nope' } }).code, 'invalid');
+  assert.equal(refusal({ v: 1, kind: 'evt', type: 'fact', payload: { kind: 'devices', usb: [], plug: null, locked: true } }).code, 'invalid');
+});
+
 test('decode never touches what it was handed', () => {
   const raw = Object.freeze({
     v: 1, kind: 'evt', type: 'frame',

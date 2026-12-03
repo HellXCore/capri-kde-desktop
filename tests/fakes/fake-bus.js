@@ -33,6 +33,7 @@ function createFakeBus({ owner = KWIN_OWNER, loaded = false } = {}) {
     objects: new Map(),
     signals: [],
     owners: new Map(owner ? [['org.kde.KWin', owner]] : []),
+    active: new Map(), // screensaver name -> GetActive's answer
     async getNameOwner(name) {
       if (bus.closed) throw new Error('connection closed');
       const o = bus.owners.get(name);
@@ -42,9 +43,16 @@ function createFakeBus({ owner = KWIN_OWNER, loaded = false } = {}) {
     async requestName() { if (bus.closed) throw new Error('connection closed'); return 1; },
     export(path, iface, methods) { bus.objects.set(`${path}|${iface}`, methods); },
     async subscribe({ iface, member, path = null }, fn) { bus.signals.push({ iface, member, path, fn }); },
-    async call({ member, args = [], path }) {
+    async call({ destination, member, args = [], path }) {
       if (bus.closed) throw new Error('connection closed');
       bus.calls.push({ member, args, path });
+      if (member === 'GetActive') {
+        // The screensaver's current value; an unowned name is the bus's own refusal.
+        if (!bus.owners.has(destination)) {
+          throw Object.assign(new Error(`NameHasNoOwner: ${destination}`), { dbusName: 'org.freedesktop.DBus.Error.NameHasNoOwner' });
+        }
+        return [Boolean(bus.active.get(destination))];
+      }
       if (member === 'isScriptLoaded') return [bus.loaded];
       if (member === 'unloadScript') { bus.loaded = false; return [true]; }
       if (member === 'loadDeclarativeScript') {
@@ -78,6 +86,16 @@ function createFakeBus({ owner = KWIN_OWNER, loaded = false } = {}) {
       const obj = [...bus.objects.values()].find((m) => m[method]);
       if (!obj) throw new Error(`no method ${method} exported`);
       return obj[method].fn(args, { sender });
+    },
+    // A signal as the bus would deliver it: the sender chosen, the body a marshalled boolean
+    // (ActiveChanged) unless a whole message is given (a malformed one, for the guard tests).
+    signal({ iface, member, sender, value = true, msg = null }) {
+      const body = Buffer.alloc(4);
+      body.writeUInt32LE(value ? 1 : 0);
+      const m = msg || { sender, iface, member, signature: 'b', le: true, buf: Buffer.concat([Buffer.alloc(16), body]), bodyStart: 16 };
+      for (const sig of bus.signals) {
+        if (sig.iface === iface && sig.member === member && (!sig.path || sig.path === m.path)) sig.fn(m);
+      }
     },
   };
   return bus;

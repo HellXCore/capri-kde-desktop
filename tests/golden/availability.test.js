@@ -1,85 +1,30 @@
 'use strict';
 
-// The equivalence the availability rewrite must hold: for every server × desktop intersection and
-// every agent state, what the renderer is told now — rendererCaps(availability(shell.caps(), state))
-// — is exactly what capabilities.forRenderer() said before, and the full feature map matches
-// capabilities.all(). The old runtime mutations were the adapter confirming itself, which is the
-// agent being ready; in every other state those cells were off. Driven through the real LegacyShell
-// with a fake adapter, so the shell's own mapping is part of what is pinned.
+// The equivalence the availability rewrite must hold, against the FROZEN answers of the
+// retired feature matrix and the old shell (fixtures/caps-for-renderer.json, recorded before
+// their removal). For every server x desktop intersection and every agent state, what the
+// renderer is told now — rendererCaps(availability(report, state)) — is exactly what the old
+// renderer projection said, and the full feature map matches the old feature map. The report is
+// the old shell's own caps at full adapter confirmation, frozen with the answers. No retired
+// module is imported here.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { availability, rendererCaps } = require('../../src/main/core/availability');
-const { createCapabilities, FEATURES } = require('../../src/main/capabilities');
-const { createLegacyShell } = require('../../src/main/platform/shell/legacy-shell');
-const adapters = require('../../src/main/adapters');
-const { BASE_METHODS } = require('../../src/main/linux/screenshot');
+const { createFakeShell } = require('../fakes/fake-shell');
 
-const silent = { log() {}, warn() {}, error() {} };
-const SERVERS = ['wayland', 'xwayland', 'x11', 'none'];
-const DESKTOPS = ['other', 'kde'];
-const STATES = ['idle', 'starting', 'ready', 'degraded', 'failed', 'stopped'];
-const CONFIRMS = { kwin: ['windowTracking', 'appList', 'appClose'], x11: ['windowTracking'] };
+const FIXTURE = require('./fixtures/caps-for-renderer.json');
 
-function makeShell(server, desktop) {
-  const caps = createCapabilities({
-    platform: 'linux',
-    env: {
-      XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0', DISPLAY: ':0',
-      XDG_CURRENT_DESKTOP: 'KDE', CAPRI_FORCE_MODE: `${server}:${desktop}`,
-    },
-    ozone: 'wayland',
-    log: silent,
+for (const [mode, data] of Object.entries(FIXTURE.modes)) {
+  test(`${mode}: availability equals the frozen legacy answers in every agent state`, () => {
+    for (const state of FIXTURE.states) {
+      const a = availability(data.report, state);
+      assert.deepEqual(a, data.byState[state].features, `${mode} ${state}: feature map`);
+      assert.deepEqual(rendererCaps(a), data.byState[state].renderer, `${mode} ${state}: renderer`);
+    }
   });
-  const [id] = caps.adapters();
-  let wire = null;
-  const factories = id ? {
-    [id]: (deps) => {
-      wire = deps;
-      return {
-        id, provides: CONFIRMS[id], methods: {},
-        apps: { windows: () => [], closeApps() {} },
-        origin: () => null, cursor: () => null, focus() {}, setZones() {}, stop() {},
-      };
-    },
-  } : {};
-  const { shell } = createLegacyShell({
-    caps, adapters, factories, log: silent,
-    inputRegion: { chooseBackend: () => 'toggle' },
-    screenshot: { BASE_METHODS, grab: async () => null },
-    apps: { list: async () => [], close: async () => ({ running: false }) },
-    overlay: {
-      isDestroyed: () => false,
-      getBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
-      getNativeWindowHandle: () => Buffer.alloc(8),
-      setTitle() {},
-    },
-  });
-  return { shell, caps, id, confirm: () => wire && wire.onState(true) };
-}
-
-for (const server of SERVERS) {
-  for (const desktop of DESKTOPS) {
-    test(`${server}:${desktop} — availability equals the old capabilities in every agent state`, async () => {
-      const m = makeShell(server, desktop);
-      await m.shell.start();
-      m.confirm(); // the adapter at its fullest: the report the ready agent would give
-      const report = m.shell.caps();
-      const cells = CONFIRMS[m.id] || [];
-      for (const agent of STATES) {
-        // the old world: adapter cells confirmed exactly when the agent is ready
-        for (const cell of FEATURES) {
-          if (cells.includes(cell)) m.caps.set(cell, agent === 'ready');
-        }
-        const a = availability(report, agent);
-        assert.deepEqual(a, m.caps.all(), `${server}:${desktop} ${agent}: feature map`);
-        assert.deepEqual(rendererCaps(a), m.caps.forRenderer(), `${server}:${desktop} ${agent}: renderer`);
-      }
-      await m.shell.stop();
-    });
-  }
 }
 
 test('main no longer asks the legacy matrix: the feature API is the shell\'s', () => {
@@ -87,10 +32,11 @@ test('main no longer asks the legacy matrix: the feature API is the shell\'s', (
   assert.doesNotMatch(src, /caps\.(has|all|forRenderer|onChange)\(/);
 });
 
-// Quitting: the shell says 'stopped' from inside stop(), before it unsubscribes anyone. Her window is
+// Quitting: a shell says 'stopped' from inside stop(), before it unsubscribes anyone. Her window is
 // already destroyed by then, so a subscriber that broadcasts unconditionally throws out of will-quit.
+// Pinned on FakeShell: the observable mechanics are the port's, shared by every implementation.
 test('quit: stop() reaches a broadcasting subscriber, and stopped is all it says', async () => {
-  const m = makeShell('wayland', 'kde');
+  const m = createFakeShell();
   await m.shell.start();
   const seen = [];
   m.shell.health.subscribe((h) => seen.push(h.state));

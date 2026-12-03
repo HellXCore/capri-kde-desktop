@@ -40,11 +40,3 @@ test('refresh(): re-publishes the last frame at the same revision; nothing befor
   assert.deepEqual(seen, [7, 7]);
   await m.shell.stop();
 });
-
-test('inputKind(): the expected overlay input before ready, the reported one after', async () => {
-  const m = make();
-  assert.equal(m.shell.inputKind(), CAPS.overlay.input);
-  await m.shell.start();
-  assert.equal(m.shell.inputKind(), CAPS.overlay.input);
-  await m.shell.stop();
-});

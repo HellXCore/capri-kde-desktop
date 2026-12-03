@@ -107,7 +107,18 @@ const frame = v.obj({
   self: nullable(rect),
 });
 const plug = v.obj({ n: v.int(0), in: v.bool(), name: v.str({ max: 280 }), class: v.str({ max: 40 }) });
-const fact = v.obj({ kind: v.oneOf(['devices']), usb: v.arr(v.str({ max: 280 }), { max: 64 }), plug: nullable(plug) });
+// The fact channel is a union told apart by `kind`: the devices report and the screen lock.
+// Each branch is a closed object; a missing or unknown kind is refused as a whole.
+const devicesFact = v.obj({ kind: v.oneOf(['devices']), usb: v.arr(v.str({ max: 280 }), { max: 64 }), plug: nullable(plug) });
+const lockFact = v.obj({ kind: v.oneOf(['lock']), locked: v.bool() });
+/** @type {import('../../core/validate').Validator<Record<string, unknown>>} */
+const fact = (value, path = '') => {
+  if (isRecord(value)) {
+    if (value.kind === 'devices') return devicesFact(value, path);
+    if (value.kind === 'lock') return lockFact(value, path);
+  }
+  throw new ValidationError(path, 'expected a fact (kind: devices or lock)');
+};
 const empty = v.obj({});
 const idCheck = v.int(0);
 const errCheck = v.obj({ code: v.str({ max: 80 }), msg: v.str({ max: 500 }) });
@@ -127,7 +138,7 @@ const CATALOG = Object.freeze(/** @type {Record<string, Entry>} */ ({
   'os.launchables': { kind: 'req', dir: 'host-to-agent', payload: empty },
   'os.launch': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ id: v.str({ max: 300 }) }) },
   'os.media': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ action: v.oneOf(['play', 'pause', 'next', 'previous', 'volup', 'voldown', 'mute']) }) },
-  'os.search': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ query: v.str({ max: 300 }) }) },
+  'os.search': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ query: v.str({ max: 300 }), exts: v.arr(v.str({ max: 16 }), { max: 8 }) }) },
   'os.screenshot': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ display, multi: v.bool() }) },
   'os.terminal': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ command: v.arr(v.str({ max: 300 }), { max: 32 }) }) },
   'control.closeApps': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ names: v.arr(v.str({ max: 200 }), { max: 64 }), force: v.bool() }) },

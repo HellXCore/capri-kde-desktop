@@ -43,3 +43,9 @@ test('the ratchet: no R1 debt remains', () => {
   const debt = JSON.parse(read('tests/arch/debt.json'));
   assert.deepEqual(debt.filter((d) => d.rule === 'R1'), []);
 });
+
+test('the composition root no longer constructs the legacy capability matrix', () => {
+  const src = read('src/main/main.js');
+  assert.doesNotMatch(src, /require\(['"]\.\/capabilities['"]\)/);
+  assert.doesNotMatch(src, /createCapabilities/);
+});

@@ -64,6 +64,14 @@
  */
 
 /**
+ * The screen lock as the session's screensaver reports it. Said again after every agent
+ * (re)start (the watch reads GetActive), so a late subscriber cannot miss the state.
+ * @typedef {{ kind: 'lock', locked: boolean }} LockFact
+ */
+
+/** @typedef {DevicesFact | LockFact} Fact */
+
+/**
  * What this backend can do, as reported by the backend itself rather than by a table kept beside
  * it. `screenshot` is the order to try the methods in; the first one that produces a picture wins.
  * @typedef {Object} Capabilities
@@ -93,10 +101,16 @@
  */
 
 /**
- * An open application as the window list reports it, and an installed one as the launcher list
- * reports it. Both shapes are still being agreed, so both stay opaque.
+ * An open application as the window list reports it. Its shape is still being agreed, so it stays
+ * opaque.
  * @typedef {unknown} AppWindow
- * @typedef {unknown} Launchable
+ */
+
+/**
+ * Something the desktop can start: a desktop entry ('app'), or a game in a launcher's library
+ * ('steam' — started by its id through the launcher's URL scheme, which the host opens).
+ * `generic` is a desktop entry's untranslated name, matchable as well.
+ * @typedef {{ id: string, name: string, kind: 'app' | 'steam', generic?: string }} Launchable
  */
 
 /**
@@ -108,7 +122,7 @@
  * @property {{
  *   frames: Observable<WindowsFrame>,
  *   pointer: Observable<{ x: number, y: number }>,
- *   facts: Observable<DevicesFact>,
+ *   facts: Observable<Fact>,
  *   workArea(displayId: number): Promise<DipRect | null>
  * }} observe
  * @property {{
@@ -128,7 +142,7 @@
  *   launchables(): Promise<Launchable[]>,
  *   launch(id: string): Promise<void>,
  *   media(action: 'play' | 'pause' | 'next' | 'previous' | 'volup' | 'voldown' | 'mute'): Promise<boolean>,
- *   search(query: string): Promise<string[]>,
+ *   search(query: string, o?: { exts?: string[] }): Promise<string[]>,
  *   screenshot(o: { display: DisplayInfo, multi: boolean }): Promise<Buffer | null>,
  *   terminal(command: string[]): Promise<boolean>
  * }} os

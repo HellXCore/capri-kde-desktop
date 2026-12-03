@@ -17,10 +17,10 @@ const { toXPixels, logicalToDip } = require('../src/main/platform/agent/backends
 const { createKwinWatch, ZONE_PAD, ZONE_STEP, SCRIPT_NAME, FIRST_UPDATE_MS } = require('../src/main/platform/agent/backends/kwin/bridge');
 const { createKwinBackend, describeKwin } = require('../src/main/platform/agent/backends/kwin');
 const { createMailbox } = require('../src/main/platform/agent/backends/kwin/mailbox');
-const legacy = require('../src/main/linux/kwin-bridge');
 const { createFakeBus, KWIN_OWNER } = require('./fakes/fake-bus');
 const { createFakeClock } = require('./fakes/fake-clock');
 const { DISPLAYS } = require('./fakes/x11-fixtures');
+const PARITY = require('./golden/fixtures/kwin-parity.json');
 const { startAgent } = require('../src/main/platform/agent/agent-main');
 const { memoryPair } = require('../src/main/platform/agent/transport/memory');
 const { encode, decode } = require('../src/main/platform/agent/protocol');
@@ -51,53 +51,52 @@ const PAYLOAD = {
 };
 const V1 = { ...PAYLOAD, v: 1 }; // the legacy dialect, still accepted during the transition
 
-// ---------- payload parity with the legacy bridge ----------
+// ---------- payload parity: the frozen legacy answers ----------
 
-test('payload: fromPayload equals the legacy on the v1 fixtures, both scalings', () => {
+test('payload: fromPayload equals the frozen legacy answers on the v1 fixtures, both scalings', () => {
   const variants = [
-    [{ ...V1 }, { xwaylandScale: 'system' }],
-    [{ ...V1, outputs: [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }] }, { xwaylandScale: 'client' }],
-    [{ ...V1, rects: { 10: { x: 100, y: 100, w: 400, h: 400 } },
+    ['v1-system', { ...V1 }, { xwaylandScale: 'system' }],
+    ['v1-client-2x', { ...V1, outputs: [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }] }, { xwaylandScale: 'client' }],
+    ['v1-client-mixed', { ...V1, rects: { 10: { x: 100, y: 100, w: 400, h: 400 } },
        outputs: [{ x: -1920, y: 0, w: 1920, h: 1080, s: 1 }, { x: 0, y: 0, w: 1920, h: 1080, s: 1.25 }] }, { xwaylandScale: 'client' }],
-    [{ ...V1, outputs: undefined }, { xwaylandScale: 'client' }],
-    [{ ...V1, infos: { ...V1.infos, oops: 'x' }, rects: { ...V1.rects, 10: { x: 'a', y: 0, w: 800, h: 600 } } }, {}],
+    ['v1-client-no-outputs', { ...V1, outputs: undefined }, { xwaylandScale: 'client' }],
+    ['v1-malformed', { ...V1, infos: { ...V1.infos, oops: 'x' }, rects: { ...V1.rects, 10: { x: 'a', y: 0, w: 800, h: 600 } } }, {}],
   ];
-  for (const [p, o] of variants) {
-    assert.deepEqual(payload.fromPayload(p, o), legacy.fromPayload(p, o), JSON.stringify(o));
+  for (const [name, p, o] of variants) {
+    assert.deepEqual(payload.fromPayload(p, o), PARITY.fromPayload[name], name);
   }
   assert.throws(() => payload.fromPayload(null), /unknown payload/);
   assert.throws(() => payload.fromPayload({ v: 3 }), /unknown payload/);
 });
 
 test('payload: v2 is the same picture as v1 — both dialects give one snapshot (golden)', () => {
-  assert.deepEqual(payload.fromPayload(PAYLOAD), legacy.fromPayload(V1));
+  assert.deepEqual(payload.fromPayload(PAYLOAD), PARITY.fromPayload['v1-system']);
   assert.deepEqual(payload.fromPayload(V1), payload.fromPayload(PAYLOAD)); // the old dialect still read
   const scaled = { ...PAYLOAD, outputs: [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }] };
   assert.deepEqual(
     payload.fromPayload(scaled, { xwaylandScale: 'client' }),
-    legacy.fromPayload({ ...scaled, v: 1 }, { xwaylandScale: 'client' }),
+    PARITY.fromPayload['v1-client-2x'],
   );
 });
 
-test('payload: applyMove, windowsOf and the parsers equal the legacy', () => {
+test('payload: applyMove, windowsOf and the parsers equal the frozen legacy answers', () => {
   const snap = payload.fromPayload(PAYLOAD); // v2, what the script sends
-  const legacySnap = legacy.fromPayload(V1); // the same picture in the legacy dialect
   const outputs = [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }];
   const mv = { id: 10, x: 50, y: 40, w: 800, h: 600 };
-  assert.deepEqual(payload.applyMove(snap, mv, outputs, 'client'), legacy.applyMove(legacySnap, mv, outputs, 'client'));
+  assert.deepEqual(payload.applyMove(snap, mv, outputs, 'client'), PARITY.applyMove.client);
   assert.equal(payload.applyMove(snap, { id: 10, x: 100, y: 80, w: 800, h: 600 }, outputs, 'system'), null);
   assert.equal(payload.applyMove(snap, { id: 99, x: 0, y: 0, w: 10, h: 10 }, outputs, 'system'), null);
-  assert.deepEqual(payload.windowsOf(PAYLOAD), legacy.windowsOf(PAYLOAD));
+  assert.deepEqual(payload.windowsOf(PAYLOAD), PARITY.windowsOf.payload);
   assert.deepEqual(payload.windowsOf({ infos: { oops: 'x', 11: { pid: 'x', cls: null, types: 'no' } } }),
-    legacy.windowsOf({ infos: { oops: 'x', 11: { pid: 'x', cls: null, types: 'no' } } }));
+    PARITY.windowsOf.garbage);
   for (const text of ['123,456', '-10,-20,30,40', '', '1,2,3', 'a,b', '1,2,3,4,5', '1234567,1']) {
-    assert.deepEqual(payload.parseCursor(text), legacy.parseCursor(text), text);
+    assert.deepEqual(payload.parseCursor(text), PARITY.parseCursor[text], text);
   }
   for (const text of ['10,-5,6,800,600', '10,0,0,0,600', 'nope']) {
-    assert.deepEqual(payload.parseMove(text), legacy.parseMove(text), text);
+    assert.deepEqual(payload.parseMove(text), PARITY.parseMove[text], text);
   }
   assert.deepEqual(toXPixels({ x: 100, y: 100, w: 400, h: 300 }, outputs, 'client'),
-    legacy.toXPixels({ x: 100, y: 100, w: 400, h: 300 }, outputs, 'client'));
+    PARITY.toXPixels);
 });
 
 test('parseCursor: the v2 JSON point, with and without rel; garbage is null', () => {

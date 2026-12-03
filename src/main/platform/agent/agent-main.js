@@ -109,7 +109,8 @@ function createOutbox({ transport, codec, clock, log, beatMs = BEAT_MS, coalesce
  *   backends?: Record<string, () => Backend>,
  *   exec?: import('../../core/ports').Exec,
  *   connectBus?: () => Promise<unknown>,
- *   services?: { command: (cmd: string, payload: object, opts?: object) => Promise<unknown> } | null,
+ *   services?: { command: (cmd: string, payload: object, opts?: object) => Promise<unknown>,
+ *     screensaver?: (onLock: (locked: boolean) => void) => { stop: () => Promise<void> } } | null,
  *   beatMs?: number, coalesceMs?: number,
  *   onExit?: () => void,
  * }} o
@@ -132,6 +133,7 @@ function startAgent({
   /** @type {'waiting'|'starting'|'ready'|'stopped'} */
   let state = 'waiting';
   /** @type {Backend|null} */ let backend = null;
+  /** @type {{ stop: () => Promise<void> }|null} */ let screensaver = null;
   /** @type {DisplayInfo[]} */ let displays = [];
   /** @type {{ pid: number, title: string, xid: number|null }} */
   let identity = { pid: 0, title: '', xid: null };
@@ -149,6 +151,9 @@ function startAgent({
     if (letGo !== null) clock.clearTimeout(letGo);
     letGo = null;
     queue.length = 0;
+    const lock = screensaver;
+    screensaver = null;
+    if (lock) await lock.stop();
     const b = backend;
     backend = null;
     if (b) {
@@ -219,6 +224,11 @@ function startAgent({
       }
       state = 'ready';
       out.beat();
+      // The lock watch is the agent's own, not the backend's: every desktop with a session bus
+      // has a screensaver, Tier 2 included. It supervises itself; each (re)start reads GetActive.
+      if (services?.screensaver) {
+        screensaver = services.screensaver((locked) => out.emit('fact', { kind: 'lock', locked }));
+      }
       log.info(`serving (${id})`);
       for (const msg of queue.splice(0)) void handle(msg);
     } catch (err) {

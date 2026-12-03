@@ -49,7 +49,7 @@ function loadMain(t, { start }) {
     start() { calls.push('start'); return start(); },
     stop() { calls.push('stop'); return Promise.resolve(); },
     close() { calls.push('close'); },
-    overlay: () => null, ctl: () => null, shell: () => null,
+    overlay: () => null, ctl: () => null, shell: () => ({ caps: () => ({ backend: 'generic' }) }),
   };
   const host = {
     createSettings: () => ({}), createUpdates: () => ({}), createTray: () => ({}),

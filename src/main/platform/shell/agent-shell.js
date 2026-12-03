@@ -387,7 +387,7 @@ function createAgentShell({
       launchables: () => request('os.launchables', {}),
       launch: (id) => request('os.launch', { id }),
       media: (action) => request('os.media', { action }),
-      search: (query) => request('os.search', { query }),
+      search: (query, o) => request('os.search', { query, exts: o?.exts ?? [] }),
       screenshot: (o) => request('os.screenshot', { display: o.display, multi: o.multi }),
       terminal: (command) => request('os.terminal', { command }),
     },
@@ -397,12 +397,11 @@ function createAgentShell({
   };
 
   // Transitional accessors the composition root still calls: the global cursor query, the frame
-  // re-send after the overlay moved, the resolved input variant. Not part of the DesktopShell
-  // port — attached outside the typed literal so the port surface stays what core/ports.js declares.
+  // re-send after the overlay moved. Not part of the DesktopShell port — attached outside the
+  // typed literal so the port surface stays what core/ports.js declares.
   return Object.assign(shell, {
     cursor: () => pointer.last() ?? null,
     refresh: () => { const f = frames.last(); if (f) frames.publish(f); },
-    inputKind: () => (reported || expected).overlay.input,
   });
 }
 

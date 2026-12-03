@@ -1,15 +1,14 @@
 'use strict';
 
-// fromPayload / applyMove xwaylandScale (linux/kwin-bridge.js) pinned before the conversion
-// moves to backends/kwin/geometry.js: 'system' is identity; 'client' multiplies by the scale of
-// the output holding the rect's centre; `self` stays as KWin sent it, whatever the scale.
+// fromPayload / applyMove xwaylandScale pinned as the golden numbers: 'system' is identity;
+// 'client' multiplies by the scale of the output holding the rect's centre; `self` stays as KWin
+// sent it, whatever the scale. The legacy copy is gone from this pin; the agent's payload.js
+// is the implementation under test, the numbers are the recorded reference.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const legacy = require('../../src/main/linux/kwin-bridge');
 const agent = require('../../src/main/platform/agent/backends/kwin/payload');
-// Both copies are pinned: the legacy one until it is removed, the agent's from now on.
-const IMPLS = [['legacy', legacy], ['agent', agent]];
+const IMPLS = [['agent', agent]];
 
 const payload = (over = {}) => ({
   v: 1,

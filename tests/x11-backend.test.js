@@ -1,8 +1,9 @@
 'use strict';
 
 // The agent's x11 backend (S4-T4): parsing and geometry parity with the legacy watcher on the
-// same fixtures, the watch's recovery (no give-up latch), the input shape, the backend's report
-// and commands, and the whole thing over the agent protocol in one process.
+// same fixtures — frozen as data before the legacy removal (D4: golden/fixtures/x11-parity.json) —
+// the watch's recovery (no give-up latch), the input shape, the backend's report and commands,
+// and the whole thing over the agent protocol in one process.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -12,41 +13,32 @@ const { createX11Watch, FAIL_LIMIT } = require('../src/main/platform/agent/backe
 const { createShape, toDevice } = require('../src/main/platform/agent/backends/x11/shape');
 const { createX11Backend, describeX11 } = require('../src/main/platform/agent/backends/x11/index');
 const { createNativeX11 } = require('../src/main/platform/agent/backends/x11/native');
-const legacyX11 = require('../src/main/linux/x11');
-const { startX11Watch } = require('../src/main/linux/x11-watch');
-const adapters = require('../src/main/adapters');
-const { createFrameFeed } = require('../src/main/platform/shell/frames');
 const { createFakeClock } = require('./fakes/fake-clock');
 const { ROOT, TREE, PROPS, DISPLAYS, tools, freshState, infosOf } = require('./fakes/x11-fixtures');
 const { startAgent } = require('../src/main/platform/agent/agent-main');
 const { memoryPair } = require('../src/main/platform/agent/transport/memory');
 const { encode } = require('../src/main/platform/agent/protocol');
+const PARITY = require('./golden/fixtures/x11-parity.json');
 
 const silent = { debug() {}, info() {}, warn() {}, error() {} };
 const flush = () => new Promise((r) => setImmediate(r));
-const settle = flush;
 
-// ---------- parsing parity ----------
+// ---------- parsing parity: the frozen legacy answers ----------
 
-test('ewmh: parseRoot/parseWindow/parseTree/buildSnapshot equal the legacy on the fixtures', () => {
-  assert.deepEqual(ewmh.parseRoot(ROOT), legacyX11.parseRoot(ROOT));
-  assert.deepEqual(ewmh.parseTree(TREE), legacyX11.parseTree(TREE));
+test('ewmh: parseRoot/parseWindow/parseTree/buildSnapshot equal the frozen legacy answers', () => {
+  assert.deepEqual(ewmh.parseRoot(ROOT), PARITY.root);
+  assert.deepEqual(Object.fromEntries(ewmh.parseTree(TREE)), PARITY.tree);
   for (const id of Object.keys(PROPS)) {
-    assert.deepEqual(ewmh.parseWindow(PROPS[id]), legacyX11.parseWindow(PROPS[id]), id);
+    assert.deepEqual(ewmh.parseWindow(PROPS[id]), PARITY.windows[id], id);
   }
   const args = { root: ewmh.parseRoot(ROOT), infos: infosOf(ewmh), rects: ewmh.parseTree(TREE), self: { id: 0x4400002 } };
-  const legacyArgs = { root: legacyX11.parseRoot(ROOT), infos: infosOf(legacyX11), rects: legacyX11.parseTree(TREE), self: { id: 0x4400002 } };
-  assert.deepEqual(ewmh.buildSnapshot(args), legacyX11.buildSnapshot(legacyArgs));
+  assert.deepEqual(ewmh.buildSnapshot(args), PARITY.snapshot);
 });
 
-test('geometry: snapshotToDip equals the legacy adapter conversion on the fixtures', () => {
-  const snap = ewmh.buildSnapshot({ root: ewmh.parseRoot(ROOT), infos: infosOf(ewmh), rects: ewmh.parseTree(TREE), self: { id: 0x4400002 } });
-  const legacyDisplays = DISPLAYS.map((d) => ({ id: d.id, bounds: { x: d.bounds.x, y: d.bounds.y, width: d.bounds.w, height: d.bounds.h }, scaleFactor: d.scale }));
-  // the legacy adapter converted with Electron-shaped displays; core pxToDip reads DisplayInfo.
-  // adapters.snapshotToDip takes DisplayInfo, so both sides use the same shape here.
-  assert.deepEqual(snapshotToDip(snap, DISPLAYS), adapters.snapshotToDip(snap, DISPLAYS));
-  assert.equal(snapshotToDip(snap, []), snap);
-  void legacyDisplays;
+test('geometry: snapshotToDip equals the frozen adapter conversion (fractions, mixed scales, native)', () => {
+  for (const { name, snap, displays, expected } of PARITY.dip) {
+    assert.deepEqual(snapshotToDip(snap, displays), expected, name);
+  }
 });
 
 // ---------- the watch: frames, dedup, recovery ----------
@@ -272,29 +264,14 @@ test('backend: zones before the identity are ignored; with an XID they reach the
 
 // ---------- frame parity with the legacy pipeline ----------
 
-test('frames: the agent backend equals LegacyShell feed on the same fixtures', async () => {
+test('frames: the agent backend equals the frozen LegacyShell feed on the same fixtures', async () => {
   const state = freshState();
-  const run = tools(state);
-  // legacy side: watch -> snapshotToDip -> createFrameFeed
-  const legacySnaps = [];
-  const timer = { queue: [], set(fn) { this.queue.push(fn); return this.queue.length; }, clear() {} };
-  const legacy = startX11Watch({
-    // the legacy watcher writes through log.log/log.error, not the scoped logger's levels
-    session: 'x11', self: { id: 0x4400002 }, run, timer, log: { log() {}, error() {} },
-    onState() {}, onSnapshot: (s) => legacySnaps.push(s),
-  });
-  await settle();
-  const legacyFrames = [];
-  const feed = createFrameFeed({ self: () => null, onFrame: (f) => legacyFrames.push(f) });
-  for (const s of legacySnaps) feed.push(adapters.snapshotToDip(s, DISPLAYS));
-
-  // agent side
   const clock = createFakeClock();
   const events = [];
   const backend = createX11Backend({ preferTools: true });
   await backend.start({
     env: { server: 'x11', desktop: 'other', plasma: null, ozone: null },
-    clock, log: silent, exec: run,
+    clock, log: silent, exec: tools(state),
     connectBus: async () => { throw new Error('no bus'); },
     displays: () => DISPLAYS,
     identity: () => ({ pid: 4242, title: 'capri-overlay', xid: 0x4400002 }),
@@ -302,17 +279,51 @@ test('frames: the agent backend equals LegacyShell feed on the same fixtures', a
   });
   await flush();
 
-  // move the terminal on both sides
+  // the recorded move: the terminal one hundred pixels to the right
   state.tree = TREE.replace('+101+87', '+201+87');
-  timer.queue.shift()();
-  await settle();
-  for (const s of legacySnaps.slice(1)) feed.push(adapters.snapshotToDip(s, DISPLAYS));
   clock.advance(250); await flush();
 
   const agentFrames = events.filter(([t]) => t === 'frame').map(([, f]) => f);
-  assert.deepEqual(agentFrames, legacyFrames);
-  legacy.stop();
+  assert.deepEqual(agentFrames, PARITY.frames);
   await backend.stop();
+});
+
+// ---------- scenarios transferred from the legacy watcher suite (D4) ----------
+
+test('watch: a window closing between the two calls is left out, not fatal', async () => {
+  const h = watchHarness();
+  delete h.state.props[0x1e00004]; // gone between the tree read and the property read
+  const session = await h.watch.start();
+  await flush();
+  assert.deepEqual(h.frames[0].wins.map((w) => w.id), [0x3a00007]);
+  assert.equal(h.failures.length, 0);
+  await h.watch.stop(session);
+  assert.equal(h.clock.pending, 0);
+});
+
+test('watch: failures in a row only count until a poll works again', async () => {
+  const clock = createFakeClock();
+  const state = freshState();
+  const failures = [];
+  let fail = 0;
+  const watch = createX11Watch({
+    exec: async (cmd, args) => {
+      if (cmd === 'xwininfo' && fail-- > 0) throw Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' });
+      return tools(state)(cmd, args);
+    },
+    clock, log: silent, self: () => ({ id: 0x4400002 }),
+    onSnapshot() {}, onFailed: (e) => failures.push(e), preferTools: true,
+  });
+  const session = await watch.start();
+  await flush();
+  for (let round = 0; round < 2; round++) {
+    fail = FAIL_LIMIT - 1; // one short of the limit, twice: a good poll between resets the count
+    for (let i = 0; i < FAIL_LIMIT - 1; i++) { clock.advance(250); await flush(); }
+    clock.advance(250); await flush(); // the good poll
+  }
+  assert.deepEqual(failures, []);
+  await watch.stop(session);
+  assert.equal(clock.pending, 0);
 });
 
 // ---------- the whole agent, in one process ----------

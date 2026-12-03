@@ -25,6 +25,7 @@ const { createRequire } = require('node:module');
 const { EventEmitter } = require('node:events');
 const { createFakeWindow } = require('./fakes/fake-window');
 const { startAgent } = require('../src/main/platform/agent/agent-main');
+const { createScreensaver } = require('../src/main/platform/agent/services/screensaver');
 
 const ROOT = path.resolve(__dirname, '..');
 const MAIN = path.join(ROOT, 'src/main/main.js');
@@ -51,6 +52,7 @@ const SCREEN_INFO = {
 const shared = {
   dir: null, displays: [SCREEN], bus: null, fork: null, forkCalls: 0,
   timers: null, clock: null, sent: [], agent: null, child: null,
+  lines: [],
   appEvents: new EventEmitter(), screenEvents: new EventEmitter(),
   powerEvents: new EventEmitter(), themeEvents: new EventEmitter(),
   shortcuts: new Map(), trays: [], windows: [], calls: null,
@@ -105,6 +107,7 @@ async function healthIs(port, up) {
   return false;
 }
 
+// The agent's screensaver bus: GetActive answers "not locked"; no signals are delivered here.
 function fakeBus() {
   return {
     closed: false,
@@ -216,13 +219,8 @@ const electron = {
   utilityProcess: { fork: (...a) => shared.fork(...a) },
 };
 
-// Nested requires (launch.js, files.js, agent-launcher.js) must see the same fake; the legacy
-// screensaver client is replaced by a bus that answers without a socket.
+// Nested requires (launch.js, files.js, agent-launcher.js) must see the same fake.
 require.cache[require.resolve('electron')] = { id: 'electron', filename: 'electron', loaded: true, exports: electron };
-require.cache[require.resolve('../src/main/linux/dbus-mini')] = {
-  id: 'dbus-mini', filename: 'dbus-mini', loaded: true,
-  exports: { Bus: { connect: () => Promise.resolve(shared.bus) } },
-};
 
 // The real agent behind the utility-process seam: what the host posts is recorded, the agent's
 // own events come back on the child's message channel, kill() stops it for real.
@@ -240,6 +238,11 @@ function agentFork() {
       },
       clock: shared.clock,
       log: { debug() {}, info() {}, warn() {}, error() {} },
+      services: {
+        command: async () => { throw Object.assign(new Error('unsupported here'), { code: 'unsupported' }); },
+        // the lock watch the agent owns now: its bus is the fake the quit must close
+        screensaver: (onLock) => createScreensaver({ connect: async () => shared.bus, clock: shared.clock, log: { debug() {}, info() {}, warn() {}, error() {} }, onLock }),
+      },
       onExit: () => {},
     });
     child.postMessage = (m) => { shared.sent.push(m); deliver(m); };
@@ -255,7 +258,7 @@ function agentFork() {
 function loadMain() {
   const module = { exports: {} };
   const fileRequire = createRequire(MAIN);
-  const lines = [];
+  const lines = shared.lines; // the vm's console and the real one fill the same journal
   const say = (level) => (...args) => lines.push([level, args.join(' ')]);
   const context = {
     module, exports: module.exports,
@@ -276,6 +279,7 @@ async function make(t, { agent }) {
   const timers = manualTimers();
   Object.assign(shared, {
     dir, timers, sent: [], agent: null, child: null, forkCalls: 0,
+    lines: [],
     clock: { now: timers.now, setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout },
     appEvents: new EventEmitter(), screenEvents: new EventEmitter(),
     powerEvents: new EventEmitter(), themeEvents: new EventEmitter(),
@@ -309,6 +313,11 @@ async function make(t, { agent }) {
   t.mock.method(globalThis, 'clearTimeout', timers.clearTimeout);
   t.mock.method(globalThis, 'setInterval', timers.setInterval);
   t.mock.method(globalThis, 'clearInterval', timers.clearInterval);
+  // main.js runs in the vm with a console of its own; the modules it requires run outside it and
+  // log through the real one. Both are captured, so the desktop's own lines are observable here.
+  for (const level of ['log', 'info', 'warn', 'error', 'debug']) {
+    t.mock.method(console, level, (...args) => { shared.lines.push([level, args.join(' ')]); });
+  }
   // No provider is reached and no assistant is spawned: the model list fails fast, offline.
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline (the wiring test does no network)'); });
   t.mock.method(require('node:child_process'), 'execFile', (cmd, args, opts, cb) => {
@@ -317,6 +326,9 @@ async function make(t, { agent }) {
   });
 
   t.after(() => {
+    // Even when an assertion fails mid-test: the bridge's listening socket and the agent would
+    // otherwise keep the whole file's event loop alive.
+    shared.appEvents.emit('will-quit');
     process.removeListener('unhandledRejection', onUnhandled);
     for (const [k, v] of Object.entries(prev)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     timers.clear();
@@ -361,6 +373,9 @@ test('legacy path (CAPRI_AGENT=0): the shortcut is owned, the tray runs, will-qu
   // LegacyShell.setDisplays is a deliberate no-op (the legacy feed reads Electron's screen
   // itself), so the screens call is only observable on the agent path below.
   assert.equal(shared.forkCalls, 0, 'the legacy path never forked the agent');
+  assert.ok(m.lines.some(([, msg]) => /^\[capri\] display: wayland-generic \(wayland\/other, backend generic, /.test(msg)),
+    'the display line names the environment facts and the serving backend');
+  assert.ok(m.lines.some(([, msg]) => msg === '[capri] input: passthrough'), 'the input line names the port strategy');
   assert.equal(shared.shortcuts.has(STOW), true, 'nobody owns the stow shortcut');
   assert.equal(await healthIs(m.port, true), true, 'the hooks bridge is not listening');
   assert.deepEqual(powerListeners(), POWER_WATCHING, 'the power watch is not listening');
@@ -372,7 +387,6 @@ test('legacy path (CAPRI_AGENT=0): the shortcut is owned, the tray runs, will-qu
   await flush();
   assert.equal(shared.shortcuts.size, 0, 'the shortcut outlived the quit');
   assert.deepEqual(powerListeners(), POWER_AFTER_QUIT, 'the power watch outlived the quit');
-  assert.equal(shared.bus.closed, true, 'the session bus outlived the quit');
   assert.equal(await healthIs(m.port, false), true, 'the bridge port is still open');
   assert.deepEqual(m.unhandled, []);
   assert.equal(m.lines.some(([l, msg]) => l === 'error' && msg.includes('platform shell:')), false);
@@ -380,6 +394,9 @@ test('legacy path (CAPRI_AGENT=0): the shortcut is owned, the tray runs, will-qu
 
 test('agent path (CAPRI_AGENT=1): the screens reach the agent, the shortcut is owned, the quit kills it', async (t) => {
   const m = await make(t, { agent: true });
+  assert.ok(m.lines.some(([, msg]) => /^\[capri\] display: wayland-generic \(wayland\/other, backend generic, /.test(msg)),
+    'the display line names the environment facts and the serving backend');
+  assert.ok(m.lines.some(([, msg]) => msg === '[capri] input: passthrough'), 'the input line names the port strategy');
   // The first hello carries the screens in the port's shape: with an empty list the backend
   // would pass X pixels through as DIPs.
   const hello = shared.sent.find((x) => x.type === 'hello');
@@ -407,7 +424,7 @@ test('agent path (CAPRI_AGENT=1): the screens reach the agent, the shortcut is o
   await flush();
   assert.equal(shared.shortcuts.size, 0, 'the shortcut outlived the quit');
   assert.deepEqual(powerListeners(), POWER_AFTER_QUIT, 'the power watch outlived the quit');
-  assert.equal(shared.bus.closed, true, 'the session bus outlived the quit');
+  assert.equal(shared.bus.closed, true, 'the agent\'s screensaver bus outlived the quit');
   assert.ok(shared.child.killed >= 1, 'the agent process was never killed');
   assert.equal(shared.agent.state(), 'stopped');
   assert.equal(await healthIs(m.port, false), true, 'the bridge port is still open');

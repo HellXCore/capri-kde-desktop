@@ -18,16 +18,14 @@ const { displayInfoOf } = require('../core/geometry');
 const adapters = require('../adapters');
 const inputRegion = require('../linux/input-region');
 const linuxShot = require('../linux/screenshot');
-const apps = require('../apps');
-const launch = require('../launch');
-const files = require('../files');
+const { createLegacySources } = require('./legacy-sources');
 
 const OVERLAY_TITLE = 'capri-overlay';
 const PERCH_ON_TOP = true;
 
 function createDesktop({
   app, BrowserWindow, screen, globalShortcut, nativeTheme, clock, store, configRepo,
-  envFacts, caps, useAgent, dev, smoke, host,
+  envFacts, useAgent, dev, smoke, host,
 }) {
   let overlay = null;
   let overlayCtl = null;
@@ -102,8 +100,11 @@ function createDesktop({
         env: envFacts, expected, clock, log: console,
       });
     } else {
+      // The legacy capability matrix belongs to this branch now (the root no longer builds it);
+      // it goes away with the branch itself.
+      const { createCapabilities } = require('../capabilities');
       ({ shell: desktopShell } = createLegacyShell({
-        caps,
+        caps: createCapabilities({ ozone: envFacts.ozone }),
         log: console,
         adapters,
         inputRegion,
@@ -115,7 +116,7 @@ function createDesktop({
           setTitle: (t) => overlay.setTitle(t),
         },
         area: () => overlayArea().area,
-        apps, launch, files,
+        ...createLegacySources({ userPath: (name) => app.getPath(name) }),
         shortcuts: {
           register: (accel, fn) => globalShortcut.register(accel, fn),
           unregister: (accel) => globalShortcut.unregister(accel),
@@ -130,7 +131,11 @@ function createDesktop({
       // not also clip the drawing with a bounding shape -> a no-op local region.
       input: useAgent
         ? { xshape: () => ({ set() {}, reapply() {}, close() {} }), mode: desktopShell.caps().overlay.input }
-        : { xshape: createXShape, mode: desktopShell.inputKind() },
+        : {
+          // XShape reaches an X window only; a native Wayland one keeps Electron's own shape.
+          xshape: (win) => (envFacts.server === 'x11' || envFacts.server === 'xwayland' ? createXShape(win) : null),
+          mode: desktopShell.caps().overlay.input,
+        },
       pointerSpace: useAgent ? 'global' : 'local',
       areaOf: () => overlayArea(),
       onResize: (size) => overlay?.webContents.send('overlay:resize', size),
@@ -160,14 +165,12 @@ function createDesktop({
     // Said before start() too: the first hello carries the screens, so the backend converts
     // its very first frame (an empty list would pass X pixels through as DIPs).
     desktopShell.setDisplays(displays().map(displayInfoOf));
-    const server = caps.facts.server;
-    const kind = overlayCtl.inputKind();
-    const ceiling = caps.mechanisms().input;
-    // The ceiling is only worth saying when the resolved strategy differs from it (a fallback).
-    const fellBack = kind !== ceiling && !(kind === 'passthrough' && ceiling === 'none');
-    console.log(`[capri] input: ${kind}${fellBack ? ` (ceiling: ${ceiling})` : ''}`);
+    // The strategy is the port's own report; the server names the window it has to reach.
+    const kind = desktopShell.caps().overlay.input;
+    console.log(`[capri] input: ${kind}`);
     if (kind === 'passthrough') {
-      console.warn(`[capri] input: ${ceiling} cannot reach a ${server === 'none' ? 'display-less' : server} window — she is seen, not clicked`);
+      const server = envFacts.server === 'none' ? 'display-less' : envFacts.server;
+      console.warn(`[capri] input: ${kind} on a ${server} window — she is seen, not clicked`);
     }
   }
 

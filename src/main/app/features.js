@@ -20,8 +20,8 @@ const llm = require('../llm');
 const ollama = require('../ollama');
 const setup = require('../setup');
 const apps = require('../apps');
-const launch = require('../launch');
-const files = require('../files');
+const { createLaunch } = require('../launch');
+const { createFiles } = require('../files');
 const settingsPatch = require('../settings-patch');
 
 function createFeatures({
@@ -49,7 +49,20 @@ function createFeatures({
     setAutostart: (on) => app.setLoginItemSettings({ ...host.loginItemOptions(), openAtLogin: on }),
     refit: () => { desktop.ctl()?.fit(); desktop.shell()?.refresh(); },
     cpus: () => os.cpus(),
+    userPath: (name) => app.getPath(name),
+    openPath: (file) => shell.openPath(file),
+    showItemInFolder: (file) => shell.showItemInFolder(file),
+    protocolHandler: (scheme) => app.getApplicationNameForProtocol(scheme),
   };
+  const launch = createLaunch({
+    shell: desktopShell, userPath: callbacks.userPath, openExternal: callbacks.openExternal,
+    openPath: callbacks.openPath, protocolHandler: callbacks.protocolHandler,
+  });
+  const files = createFiles({
+    shell: desktopShell, userPath: callbacks.userPath, openPath: callbacks.openPath,
+    showItemInFolder: callbacks.showItemInFolder,
+    shellDisplay: desktop.shellDisplay, displays: desktop.displays,
+  });
   const chat = createChat({
     store, clock, config: configRepo, llm, ollama, openKeys: secrets.openAll, fs, memory,
     assistant: host.activeAssistant, hooks: host.activeHooks, host: callbacks,

@@ -28,6 +28,7 @@ const FRAME = {
   self: { x: 100, y: 50, w: 800, h: 600 },
 };
 const FACT = { kind: 'devices', usb: ['STICK'], plug: { n: 1, in: true, name: 'STICK', class: 'DiskDrive' } };
+const LOCK = { kind: 'lock', locked: true };
 
 // `broken` is one field a careless sender gets wrong, everything else left as it is: the refusal
 // must come from that field, not from the sample being unusable.
@@ -47,7 +48,7 @@ const SAMPLES = {
   'os.launchables': { payload: {}, broken: { all: true } },
   'os.launch': { payload: { id: 'org.mozilla.firefox' }, broken: { id: 42 } },
   'os.media': { payload: { action: 'pause' }, broken: { action: 'stop' } },
-  'os.search': { payload: { query: 'report' }, broken: { query: null } },
+  'os.search': { payload: { query: 'report', exts: ['pdf'] }, broken: { query: 'report', exts: 'pdf' } },
   'os.screenshot': { payload: { display: DISPLAY, multi: false }, broken: { display: DISPLAY, multi: 'no' } },
   'os.terminal': { payload: { command: ['konsole', '-e', 'htop'] }, broken: { command: 'konsole' } },
   'control.closeApps': { payload: { names: ['firefox'], force: false }, broken: { names: 'firefox', force: false } },
@@ -87,6 +88,7 @@ const envelopeOf = (type, payload) => {
 // Every message worth sending: the catalog itself, and both shapes of a reply to each request.
 const CASES = [
   ...Object.keys(CATALOG).map((type) => ({ name: type, env: envelopeOf(type, SAMPLES[type].payload) })),
+  { name: 'fact (lock)', env: envelopeOf('fact', LOCK) },
   ...Object.keys(RESULTS).flatMap((type) => [
     { name: `res ${type}`, env: { kind: 'res', type, id: 7, payload: RESULTS[type] } },
     { name: `res ${type} (err)`, env: { kind: 'res', type, id: 7, err: { code: 'not-found', msg: 'no such app' } } },
@@ -123,9 +125,11 @@ const REFUSED = [
     code: 'invalid',
     raw: { v: 1, ...envelopeOf(type, SAMPLES[type].broken) },
   })),
+  { name: 'fact: a lock without its boolean', code: 'invalid', raw: { v: 1, kind: 'evt', type: 'fact', payload: { kind: 'lock' } } },
+  { name: 'fact: an unknown kind', code: 'invalid', raw: { v: 1, kind: 'evt', type: 'fact', payload: { kind: 'nope' } } },
   ...WIRE_JUNK,
 ];
 
 const SHAPES = [null, undefined, 42, 'beat', [], true];
 
-module.exports = { SAMPLES, RESULTS, CASES, REFUSED, SHAPES, RECT, DISPLAY, ENV, FRAME, FACT };
+module.exports = { SAMPLES, RESULTS, CASES, REFUSED, SHAPES, RECT, DISPLAY, ENV, FRAME, FACT, LOCK };

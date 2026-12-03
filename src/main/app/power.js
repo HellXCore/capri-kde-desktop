@@ -1,49 +1,36 @@
 'use strict';
 
-// Screen locked / asleep: Electron's powerMonitor plus the screensaver signal on the session
-// bus. The bus client is handed in (the composition root still owns that legacy require); the
-// watch itself is power.js. Her overlay is rearmed after sleep and unlock, once the desktop
+// Screen locked / asleep: Electron's powerMonitor plus the lock facts the platform agent reports
+// (its screensaver watch owns the session bus now). The watch itself is power.js; this wires the
+// agent's fact channel into it. Her overlay is rearmed after sleep and unlock, once the desktop
 // has settled.
 
 const { watchPower } = require('../power');
 
-function createPowerWatch({ powerMonitor, app, connectBus, onChange, onRearm }) {
+/**
+ * @param {{ powerMonitor: any, shell: import('../core/ports').DesktopShell,
+ *           onChange: (state: { away: boolean, why: string[] }) => void, onRearm: () => void }} o
+ */
+function createPowerWatch({ powerMonitor, shell, onChange, onRearm }) {
   powerMonitor.on('resume', () => setTimeout(onRearm, 2000));
   powerMonitor.on('unlock-screen', () => setTimeout(onRearm, 1000));
-  let screenSaver = null;
+  // The agent's last word about the lock; null until it has said anything. Its watch reads
+  // GetActive on every (re)start, so an agent restart restores the state rather than losing it.
+  let locked = null;
   const watch = watchPower({
     power: powerMonitor, onChange,
-    isLocked: async () => {
-      if (!screenSaver) return null;
-      const [on] = await screenSaver.call({
-        destination: 'org.freedesktop.ScreenSaver', path: '/org/freedesktop/ScreenSaver',
-        iface: 'org.freedesktop.ScreenSaver', member: 'GetActive',
-      });
-      return Boolean(on);
-    },
+    isLocked: async () => locked,
   });
 
-  connectBus().then((bus) => {
-    app.once('will-quit', () => bus.close());
-    const owners = new Map();
-    let resolvedAt = 0;
-    const onActive = (name) => async (msg) => {
-      if (msg.signature !== 'b' || msg.buf.length < msg.bodyStart + 4) return;
-      let owner = owners.get(name);
-      if (owner === undefined || (owner !== msg.sender && Date.now() - resolvedAt > 5000)) {
-        resolvedAt = Date.now();
-        owner = await bus.getNameOwner(name).catch(() => null);
-        owners.set(name, owner);
-      }
-      if (owner && msg.sender !== owner) return;
-      watch.emit(msg.buf.readUInt32LE(msg.bodyStart) ? 'lock-screen' : 'unlock-screen');
-    };
-    bus.subscribe({ iface: 'org.freedesktop.ScreenSaver', member: 'ActiveChanged' },
-      onActive('org.freedesktop.ScreenSaver')).catch(() => {});
-    bus.subscribe({ iface: 'org.gnome.ScreenSaver', member: 'ActiveChanged' },
-      onActive('org.gnome.ScreenSaver')).catch(() => {});
-  }).catch(() => {});
-
+  const onFact = (/** @type {any} */ fact) => {
+    if (fact?.kind !== 'lock') return;
+    locked = Boolean(fact.locked);
+    watch.emit(locked ? 'lock-screen' : 'unlock-screen');
+  };
+  const off = shell.observe.facts.subscribe(onFact);
+  onFact(shell.observe.facts.last?.()); // a watch created after the agent's first fact still learns it
+  const stop = watch.stop;
+  watch.stop = () => { off(); stop(); };
   return watch;
 }
 

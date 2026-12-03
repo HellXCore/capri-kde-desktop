@@ -20,6 +20,8 @@ const LIBRARIES = [
 ];
 const NOT_GAME = /launcher|client|redistributable|steamworks|^proton\b|linux runtime|steamvr/i;
 const PARENTS = 6;
+// Steam keeps runtimes and tools beside the games in the same library: not games to open
+const STEAM_SKIP = /redistributable|dedicated server|steamworks/i;
 
 /** @param {string} text */
 function gameIn(text) {
@@ -67,6 +69,26 @@ function createGames({ fs: f = fs, env = process.env, home = os.homedir(), proc 
     return '';
   }
 
+  // The games Steam has installed, from the manifests of every library it keeps. Only the name and
+  // the app id leave here: the name is what "open <game>" matches, the id is what steam:// starts.
+  function launchables() {
+    const games = [];
+    const seen = new Set();
+    for (const lib of steamRoots()) {
+      let names = [];
+      try { names = f.readdirSync(path.join(lib, 'steamapps')).filter((n) => /^appmanifest_\d+\.acf$/.test(n)); } catch { continue; } // intentional: no library there
+      for (const file of names) {
+        const acf = read(path.join(lib, 'steamapps', file));
+        const id = /"appid"\s+"(\d+)"/.exec(acf)?.[1];
+        const name = /"name"\s+"([^"]+)"/.exec(acf)?.[1];
+        if (!id || !name || seen.has(id) || STEAM_SKIP.test(name)) continue;
+        seen.add(id);
+        games.push({ name, kind: 'steam', id });
+      }
+    }
+    return games;
+  }
+
   /** @param {number} pid @param {string} [cls] */
   function gameOf(pid, cls = '') {
     const app = /^steam_app_(\d+)$/i.exec(String(cls));
@@ -101,7 +123,7 @@ function createGames({ fs: f = fs, env = process.env, home = os.homedir(), proc 
     return game;
   }
 
-  return { gameOf, watcher, steamRoots, steamFolder };
+  return { gameOf, watcher, steamRoots, steamFolder, launchables };
 }
 
 module.exports = { createGames, gameIn };

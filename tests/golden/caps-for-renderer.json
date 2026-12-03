@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "note": "Recorded from the legacy pipeline before its removal (D4). Regenerate only with scripts/freeze-legacy-parity.js while the legacy modules exist; never edit by hand.",
+  "features": ["windowTracking", "appList", "appClose", "appLaunch", "mediaKeys", "autostart", "ollamaInstall", "ollamaLaunch"],
+  "states": ["idle", "starting", "ready", "degraded", "failed", "stopped"],
+  "modes": {
+    "wayland:kde": {
+      "report": { "tier": 1, "backend": "kwin", "windows": true, "pointer": true, "apps": { "list": true, "close": true }, "hotkey": true, "screenshot": ["spectacle", "portal"], "overlay": { "place": "compositor", "stacking": "compositor", "focus": "compositor", "input": "toggle" } },
+      "byState": {
+        "idle":     { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "starting": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "ready":    { "features": { "windowTracking": true, "appList": true, "appClose": true, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": true, "possess": true, "closeApps": true, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "degraded": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "failed":   { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "stopped":  { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } }
+      }
+    },
+    "wayland:other": {
+      "report": { "tier": 2, "backend": "generic", "windows": false, "pointer": false, "apps": { "list": false, "close": false }, "hotkey": true, "screenshot": ["portal"], "overlay": { "place": "compositor", "stacking": "compositor", "focus": "client", "input": "passthrough" } },
+      "byState": {
+        "idle":     { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "starting": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "ready":    { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "degraded": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "failed":   { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "stopped":  { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } }
+      }
+    },
+    "xwayland:kde": {
+      "report": { "tier": 1, "backend": "kwin", "windows": true, "pointer": true, "apps": { "list": true, "close": true }, "hotkey": true, "screenshot": ["spectacle", "capturer"], "overlay": { "place": "client", "stacking": "client", "focus": "compositor", "input": "xshape" } },
+      "byState": {
+        "idle":     { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "starting": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "ready":    { "features": { "windowTracking": true, "appList": true, "appClose": true, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": true, "possess": true, "closeApps": true, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "degraded": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "failed":   { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "stopped":  { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } }
+      }
+    },
+    "xwayland:other": {
+      "report": { "tier": 2, "backend": "generic", "windows": false, "pointer": false, "apps": { "list": false, "close": false }, "hotkey": true, "screenshot": ["capturer"], "overlay": { "place": "client", "stacking": "client", "focus": "client", "input": "xshape" } },
+      "byState": {
+        "idle":     { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "starting": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "ready":    { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "degraded": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "failed":   { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "stopped":  { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } }
+      }
+    },
+    "x11:kde": {
+      "report": { "tier": 1, "backend": "x11", "windows": true, "pointer": false, "apps": { "list": false, "close": false }, "hotkey": true, "screenshot": ["capturer"], "overlay": { "place": "client", "stacking": "client", "focus": "client", "input": "xshape" } },
+      "byState": {
+        "idle":     { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "starting": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "ready":    { "features": { "windowTracking": true, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": true, "possess": true, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "degraded": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "failed":   { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "stopped":  { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } }
+      }
+    },
+    "x11:other": {
+      "report": { "tier": 1, "backend": "x11", "windows": true, "pointer": false, "apps": { "list": false, "close": false }, "hotkey": true, "screenshot": ["capturer"], "overlay": { "place": "client", "stacking": "client", "focus": "client", "input": "xshape" } },
+      "byState": {
+        "idle":     { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "starting": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "ready":    { "features": { "windowTracking": true, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": true, "possess": true, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "degraded": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "failed":   { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "stopped":  { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } }
+      }
+    },
+    "none:kde": {
+      "report": { "tier": 2, "backend": "generic", "windows": false, "pointer": false, "apps": { "list": false, "close": false }, "hotkey": true, "screenshot": [], "overlay": { "place": "client", "stacking": "client", "focus": "client", "input": "passthrough" } },
+      "byState": {
+        "idle":     { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "starting": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "ready":    { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "degraded": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "failed":   { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "stopped":  { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } }
+      }
+    },
+    "none:other": {
+      "report": { "tier": 2, "backend": "generic", "windows": false, "pointer": false, "apps": { "list": false, "close": false }, "hotkey": true, "screenshot": [], "overlay": { "place": "client", "stacking": "client", "focus": "client", "input": "passthrough" } },
+      "byState": {
+        "idle":     { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "starting": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "ready":    { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "degraded": { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "failed":   { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } },
+        "stopped":  { "features": { "windowTracking": false, "appList": false, "appClose": false, "appLaunch": true, "mediaKeys": true, "autostart": false, "ollamaInstall": false, "ollamaLaunch": true }, "renderer": { "windows": false, "possess": false, "closeApps": false, "launchApps": true, "mediaKeys": true, "ollamaLaunch": true } }
+      }
+    }
+  }
+}

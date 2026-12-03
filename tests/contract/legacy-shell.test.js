@@ -52,7 +52,7 @@ function makeShell({ env = KDE_WAYLAND, ozone = 'wayland', id = 'kwin', adapter 
     screenshot: { BASE_METHODS, grab: async () => null },
     factories: { [id]: factory },
     apps: { list: async () => [], close: async () => ({ running: false }) },
-    launch: { launchables: async () => [], media: async () => true },
+    launch: { launchables: async () => [], launch: async () => {}, media: async () => true },
     files: { search: async () => [] },
     shortcuts: {
       register(accel, fn) { reg.on = true; reg.fn = fn; reg.calls.push(['register', accel]); return true; },

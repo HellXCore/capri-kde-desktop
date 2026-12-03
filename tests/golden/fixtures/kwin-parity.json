@@ -1,0 +1,225 @@
+{
+  "schema": 1,
+  "note": "Recorded from the legacy pipeline before its removal (D4). Regenerate only with scripts/freeze-legacy-parity.js while the legacy modules exist; never edit by hand.",
+  "fromPayload": {
+    "v1-system": {
+      "fg": 10,
+      "taskbar": false,
+      "ai": [
+        "chatgpt"
+      ],
+      "game": null,
+      "usb": [],
+      "plug": null,
+      "wins": [
+        {
+          "id": 10,
+          "x": 100,
+          "y": 80,
+          "w": 800,
+          "h": 600,
+          "max": false
+        }
+      ],
+      "self": {
+        "x": 0,
+        "y": 0,
+        "w": 1920,
+        "h": 1040
+      }
+    },
+    "v1-client-2x": {
+      "fg": 10,
+      "taskbar": false,
+      "ai": [
+        "chatgpt"
+      ],
+      "game": null,
+      "usb": [],
+      "plug": null,
+      "wins": [
+        {
+          "id": 10,
+          "x": 200,
+          "y": 160,
+          "w": 1600,
+          "h": 1200,
+          "max": false
+        }
+      ],
+      "self": {
+        "x": 0,
+        "y": 0,
+        "w": 1920,
+        "h": 1040
+      }
+    },
+    "v1-client-mixed": {
+      "fg": 10,
+      "taskbar": false,
+      "ai": [
+        "chatgpt"
+      ],
+      "game": null,
+      "usb": [],
+      "plug": null,
+      "wins": [
+        {
+          "id": 10,
+          "x": 125,
+          "y": 125,
+          "w": 500,
+          "h": 500,
+          "max": false
+        }
+      ],
+      "self": {
+        "x": 0,
+        "y": 0,
+        "w": 1920,
+        "h": 1040
+      }
+    },
+    "v1-client-no-outputs": {
+      "fg": 10,
+      "taskbar": false,
+      "ai": [
+        "chatgpt"
+      ],
+      "game": null,
+      "usb": [],
+      "plug": null,
+      "wins": [
+        {
+          "id": 10,
+          "x": 100,
+          "y": 80,
+          "w": 800,
+          "h": 600,
+          "max": false
+        }
+      ],
+      "self": {
+        "x": 0,
+        "y": 0,
+        "w": 1920,
+        "h": 1040
+      }
+    },
+    "v1-malformed": {
+      "fg": 10,
+      "taskbar": false,
+      "ai": [
+        "chatgpt"
+      ],
+      "game": null,
+      "usb": [],
+      "plug": null,
+      "wins": [],
+      "self": {
+        "x": 0,
+        "y": 0,
+        "w": 1920,
+        "h": 1040
+      }
+    }
+  },
+  "windowsOf": {
+    "payload": [
+      {
+        "id": 10,
+        "pid": 5,
+        "cls": "org.kde.konsole",
+        "app": "org.kde.konsole.desktop",
+        "types": [],
+        "state": []
+      },
+      {
+        "id": 11,
+        "pid": 6,
+        "cls": "",
+        "app": "",
+        "types": [
+          "DOCK"
+        ],
+        "state": []
+      }
+    ],
+    "garbage": [
+      {
+        "id": 11,
+        "pid": null,
+        "cls": "",
+        "app": "",
+        "types": [],
+        "state": []
+      }
+    ]
+  },
+  "parseCursor": {
+    "123,456": {
+      "x": 123,
+      "y": 456
+    },
+    "-10,-20,30,40": {
+      "x": -10,
+      "y": -20,
+      "rel": {
+        "x": 30,
+        "y": 40
+      }
+    },
+    "": null,
+    "1,2,3": null,
+    "a,b": null,
+    "1,2,3,4,5": null,
+    "1234567,1": null
+  },
+  "parseMove": {
+    "10,-5,6,800,600": {
+      "id": 10,
+      "x": -5,
+      "y": 6,
+      "w": 800,
+      "h": 600
+    },
+    "10,0,0,0,600": null,
+    "nope": null
+  },
+  "applyMove": {
+    "client": {
+      "fg": 10,
+      "taskbar": false,
+      "ai": [
+        "chatgpt"
+      ],
+      "game": null,
+      "usb": [],
+      "plug": null,
+      "wins": [
+        {
+          "id": 10,
+          "x": 100,
+          "y": 80,
+          "w": 1600,
+          "h": 1200,
+          "max": false
+        }
+      ],
+      "self": {
+        "x": 0,
+        "y": 0,
+        "w": 1920,
+        "h": 1040
+      }
+    },
+    "same-place": null,
+    "unknown": null
+  },
+  "toXPixels": {
+    "x": 200,
+    "y": 200,
+    "w": 800,
+    "h": 600
+  }
+}

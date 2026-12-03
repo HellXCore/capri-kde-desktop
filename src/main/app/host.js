@@ -16,7 +16,7 @@ const { settingsView } = require('../settings-view');
 const { startUpdates } = require('../updates');
 
 function createHost({
-  app, shell, fs, store, configRepo, clock, desktop, llm, caps, root, port,
+  app, shell, fs, store, configRepo, clock, desktop, llm, root, port,
   features, demo, settings, tray, power, updates,
 }) {
   const activeAssistant = () => assistant(configRepo.load().assistant); // Claude Code, Codex or Antigravity
@@ -55,6 +55,7 @@ function createHost({
     const screens = desktop.displays();
     const current = desktop.targetDisplay();
     const { chatModels } = store.get().ui;
+    const { server } = store.get().session.env;
     return {
       cfg,
       keys: Object.fromEntries(Object.entries(apiKeys || {}).filter(([, v]) => Boolean(v)).map(([id]) => [id, true])),
@@ -74,7 +75,7 @@ function createHost({
       features: f,
       autostart: f.autostart && app.getLoginItemSettings(loginItemOptions()).openAtLogin,
       screen: { index: Math.max(0, screens.findIndex((d) => d.id === current.id)), count: screens.length, width: current.size.width, height: current.size.height },
-      about: { version: app.getVersion(), platform: process.platform, arch: process.arch, electron: process.versions.electron, session: caps.facts.server === 'none' ? null : caps.facts.server },
+      about: { version: app.getVersion(), platform: process.platform, arch: process.arch, electron: process.versions.electron, session: server === 'none' ? null : server },
       updates: updates()?.view(),
     };
   }

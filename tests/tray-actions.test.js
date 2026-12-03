@@ -59,7 +59,7 @@ function make(dir, over = {}) {
   const calls = { relaunch: 0, quit: 0, exit: 0, demo: 0, loginItems: [], opened: [], made: [], settings: [], feature: [] };
   const store = createStore({
     config: cfg,
-    session: {},
+    session: { env: { server: 'x11', desktop: 'other', plasma: null, ozone: null, kwinUnits: 'system' } },
     ui: {
       chatModels: ['llama3.2'], chatError: null,
       cloud: { at: 0, account: { signin: 'https://ollama.com/signin' }, free: ['beam:cloud'] },
@@ -75,6 +75,7 @@ function make(dir, over = {}) {
   };
   const app = {
     isPackaged: false,
+    getVersion: () => '0.0.0-test',
     getPath: (name) => path.join(dir, name),
     getPreferredSystemLanguages: () => ['en-US'],
     getSystemLocale: () => 'en-US',
@@ -85,11 +86,15 @@ function make(dir, over = {}) {
     quit: () => { calls.quit += 1; },
     exit: () => { calls.exit += 1; },
   };
+  const screens = [
+    { id: 7, size: { width: 1920, height: 1080 } },
+    { id: 9, size: { width: 1280, height: 720 } },
+  ];
   const desktop = {
     // commands and broadcasts go nowhere: the overlay window is not this test's subject
     overlay: () => null, ctl: () => null, shell: () => null,
-    targetDisplay: () => ({ id: 7 }),
-    displays: () => [{ id: 7, size: { width: 1920, height: 1080 } }, { id: 9, size: { width: 1280, height: 720 } }],
+    targetDisplay: () => screens[0], // the very object displays() lists: settingsFacts reads its size
+    displays: () => screens,
     overlayArea: () => ({ gap: 0 }),
     availableNow: () => FEATURES,
   };
@@ -111,8 +116,7 @@ function make(dir, over = {}) {
     app,
     shell: { openPath: async (p) => { calls.opened.push(p); return ''; } },
     fs: { mkdirSync: (p) => calls.made.push(p) },
-    store, configRepo, clock: createFakeClock(), desktop, llm,
-    caps: { facts: { server: 'x11', desktop: 'other' } }, root: dir, port: 47823,
+    store, configRepo, clock: createFakeClock(), desktop, llm, root: dir, port: 47823,
     features: () => features,
     demo: () => ({ play: () => { calls.demo += 1; } }),
     settings: () => ({ open: (s) => calls.settings.push(s), update: () => {} }),
@@ -190,4 +194,11 @@ test('render: the mode already running changes nothing and does not restart', as
   assert.equal(m.calls.quit, 0);
   assert.equal(m.calls.exit, 0);
   m.tray.close();
+});
+
+test('about: the session is the store\'s environment fact; no display server is null', (t) => {
+  const m = make(hermetic(t));
+  assert.equal(m.host.settingsFacts().about.session, 'x11');
+  m.store.update('session', { env: { server: 'none' } });
+  assert.equal(m.host.settingsFacts().about.session, null);
 });

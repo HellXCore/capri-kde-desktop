@@ -42,7 +42,7 @@ function createApps({ shell, apps, launch, files, host }) {
     },
     searchFiles: (/** @type {any} */ query) => files.search(query).catch(() => []),
     openFile: (/** @type {{ file: string, reveal: boolean }} */ request) => files.open(String(request.file), { reveal: Boolean(request.reveal) }).then(() => true, () => false),
-    screenshot: () => files.screenshot(host.targetDisplay(), { methods: shell.caps().screenshot }).catch(() => null),
+    screenshot: () => files.screenshot().catch(() => null),
   };
 }
 

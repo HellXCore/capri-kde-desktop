@@ -12,9 +12,8 @@
 //   - observe.pointer carries overlay-local coordinates from the compositor script, not global DIPs;
 //   - os.screenshot resolves the image the capture stack returns, not a Buffer: its consumers use it
 //     as it is, and encoding it here would be a behaviour change;
-//   - cursor(), refresh(), appWatch() and inputKind() are accessors the port has no equivalent for
-//     yet: the global cursor query, the feed re-send after the overlay moved, the open-app window
-//     source, and the resolved input variant for the controller's shape factory.
+//   - cursor(), refresh() and appWatch() are accessors the port has no equivalent for yet: the
+//     global cursor query, the feed re-send after the overlay moved, and the open-app window source.
 //
 // `drive` is the contract-test seam: frame() publishes on the real frames channel, stall() holds real
 // requests until release(). Production uses only `shell`.
@@ -64,7 +63,7 @@ const notWired = (what) => async () => {
  *   inputRegion: any,             // { chooseBackend }
  *   screenshot: any,              // { BASE_METHODS, grab }
  *   apps: any,                    // { list, close }
- *   launch?: any,                 // { launchables, media }
+ *   launch?: any,                 // { launchables, launch, media }
  *   files?: any,                  // { search }
  *   area?: (() => any) | null,    // where the overlay should be (only the compositor can place it)
  *   log?: any,
@@ -251,14 +250,17 @@ function createLegacyShell({
         if (!launch) return notWired('os.launchables')();
         return launch.launchables();
       }),
-      launch: request(notWired('os.launch')),
+      launch: request(async (/** @type {string} */ id) => {
+        if (!launch) return notWired('os.launch')();
+        return launch.launch(id);
+      }),
       media: request(async (/** @type {string} */ action) => {
         if (!launch) return notWired('os.media')();
         return launch.media(action);
       }),
-      search: request(async (/** @type {string} */ query) => {
+      search: request(async (/** @type {string} */ query, /** @type {{ exts?: string[] }} */ o) => {
         if (!files) return notWired('os.search')();
-        const found = await files.search({ query });
+        const found = await files.search({ query, exts: o?.exts || [] });
         return found.map((/** @type {any} */ r) => r.path);
       }),
       screenshot: request((/** @type {any} */ o) => screenshot.grab({
@@ -274,7 +276,6 @@ function createLegacyShell({
     cursor: () => handle?.cursor() ?? null,
     refresh: () => handle?.refresh(),
     appWatch: () => handle?.apps() ?? null,
-    inputKind: () => inputKind,
   };
 
   return {
