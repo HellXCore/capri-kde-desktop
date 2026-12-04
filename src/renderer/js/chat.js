@@ -731,7 +731,7 @@ export class Chat {
     this.listApps();
   }
 
-  // A feature of main's capabilities.js that works on this computer
+  // A feature of main's availability.js that works on this computer
   can(name) {
     return Boolean(this.brain.caps?.[name]);
   }

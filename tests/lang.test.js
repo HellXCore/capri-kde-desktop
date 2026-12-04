@@ -77,30 +77,22 @@ test('auto is kept as auto and follows the system at each start', () => {
 test('first start with a fresh profile and with an old config without lang', () => {
   const fs = require('node:fs');
   const os = require('node:os');
+  const { createConfigRepo } = require('../src/main/core/config');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-lang-'));
   try {
-    const load = () => {
-      const id = require.resolve('../src/main/config');
-      delete require.cache[id];
-      const Module = require('node:module');
-      const original = Module._load;
-      Module._load = function (request, ...rest) {
-        if (request === 'electron') return { app: { getPath: () => dir } };
-        return original.call(this, request, ...rest);
-      };
-      try { return require('../src/main/config'); } finally { Module._load = original; }
-    };
-    let cfg = load().load(true);
+    // The repository over the real fs: no Electron, no module-cache tricks (the config.js shim is gone).
+    const repo = createConfigRepo({ file: () => path.join(dir, 'config.json'), fs });
+    let cfg = repo.load(true);
     assert.equal(cfg.lang, 'auto');
     assert.equal(resolveLang(cfg.lang, sys(['pt-BR']), LANGS), 'pt');
 
     fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ scale: 1, welcomed: true }));
-    cfg = load().load(true);
+    cfg = repo.load(true);
     assert.equal(cfg.lang, 'auto');
     assert.equal(resolveLang(cfg.lang, sys(['ru-RU']), LANGS), 'ru');
 
     fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ lang: 'de' }));
-    cfg = load().load(true);
+    cfg = repo.load(true);
     assert.equal(resolveLang(cfg.lang, sys(['de-DE']), LANGS), 'en');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

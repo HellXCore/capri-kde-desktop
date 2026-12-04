@@ -54,8 +54,7 @@ function main() {
   for (const f of ['host.js', 'probe.js', 'probe-unpacked.js', 'probes.js', 'report.js']) {
     fs.copyFileSync(path.join(APP, f), path.join(appDir, f));
   }
-  // the very dbus-mini the agent would carry, next to the entries
-  fs.copyFileSync(path.join(ROOT, 'src', 'main', 'linux', 'dbus-mini.js'), path.join(appDir, 'dbus-mini.js'));
+  fs.copyFileSync(path.join(ROOT, 'src', 'main', 'platform', 'agent', 'lib', 'dbus-mini.js'), path.join(appDir, 'dbus-mini.js'));
   const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   fs.writeFileSync(path.join(appDir, 'package.json'), `${JSON.stringify(snapshotPackage(rootPkg), null, 2)}\n`);
   fs.symlinkSync(fs.realpathSync(path.join(ROOT, 'node_modules')), path.join(appDir, 'node_modules'));

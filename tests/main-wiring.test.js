@@ -2,9 +2,10 @@
 
 // The composition root, wired for real. The load test stops at whenReady(), so a root that
 // assembles but miswires (the agent never told the screens, nobody owning the stow shortcut,
-// a tray handler throwing on click) passes it. This file runs the whole assembly in both modes
-// (CAPRI_AGENT=0/1) with only the system boundaries faked: Electron, the session bus, fetch and
-// execFile. The desktop is a Wayland one without an adapter of its own, so nothing here needs
+// a tray handler throwing on click) passes it. D5 collapsed the dual path, so this file runs the
+// single agent assembly (one run proves the retired CAPRI_AGENT flag is inert) with only the
+// system boundaries faked: Electron, the session bus, fetch and execFile. The desktop is a Wayland
+// one without an adapter of its own, so nothing here needs
 // KWin, an X server or bus traffic; the agent path runs the real agent-main in this process
 // behind the utilityProcess seam (the pattern of desktop-displays.test.js).
 //
@@ -273,7 +274,7 @@ function loadMain() {
   return { lines };
 }
 
-async function make(t, { agent }) {
+async function make(t, { capriAgent } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-wiring-'));
   const port = await freePort();
   const timers = manualTimers();
@@ -286,20 +287,20 @@ async function make(t, { agent }) {
     shortcuts: new Map(), trays: [], windows: [],
     calls: { quit: 0, exit: 0, relaunch: 0, loginItems: [], opened: [], external: [] },
     bus: fakeBus(),
-    fork: agent ? agentFork() : () => { shared.forkCalls += 1; throw new Error('the legacy path must not fork the agent'); },
+    fork: agentFork(),
   });
 
   // A Wayland desktop with no adapter of its own: no KWin script, no X reads, no bus traffic.
   // Her own empty profile and hook dirs, never the machine's ~/.claude, ~/.codex, ~/.gemini.
   const env = {
-    CAPRI_AGENT: agent ? '1' : '0',
+    ...(capriAgent !== undefined ? { CAPRI_AGENT: capriAgent } : {}),
     CAPRI_PORT: String(port),
     XDG_SESSION_TYPE: 'wayland',
     WAYLAND_DISPLAY: 'wayland-0',
     XDG_CURRENT_DESKTOP: 'GNOME',
     CLAUDE_CONFIG_DIR: dir, CODEX_HOME: dir, AGY_CONFIG_DIR: dir,
   };
-  const unset = ['DISPLAY', 'KDE_SESSION_VERSION', 'CAPRI_FORCE_MODE', 'CAPRI_KWIN_UNITS', 'CAPRI_SCREENS'];
+  const unset = ['DISPLAY', 'KDE_SESSION_VERSION', 'CAPRI_AGENT', 'CAPRI_FORCE_MODE', 'CAPRI_KWIN_UNITS', 'CAPRI_SCREENS'];
   const prev = {};
   for (const k of [...Object.keys(env), ...unset]) prev[k] = process.env[k];
   for (const [k, v] of Object.entries(env)) process.env[k] = v;
@@ -368,11 +369,10 @@ const powerListeners = () => Object.fromEntries(POWER.map((e) => [e, shared.powe
 const POWER_WATCHING = { suspend: 1, resume: 2, 'lock-screen': 1, 'unlock-screen': 2 };
 const POWER_AFTER_QUIT = { suspend: 0, resume: 1, 'lock-screen': 0, 'unlock-screen': 1 };
 
-test('legacy path (CAPRI_AGENT=0): the shortcut is owned, the tray runs, will-quit stops everything', async (t) => {
-  const m = await make(t, { agent: false });
-  // LegacyShell.setDisplays is a deliberate no-op (the legacy feed reads Electron's screen
-  // itself), so the screens call is only observable on the agent path below.
-  assert.equal(shared.forkCalls, 0, 'the legacy path never forked the agent');
+test('the retired CAPRI_AGENT=0 flag is inert: the agent is still the only path', async (t) => {
+  const m = await make(t, { capriAgent: '0' });
+  assert.equal(shared.forkCalls, 1, 'the agent is forked regardless of the retired flag');
+  assert.equal(shared.agent.state(), 'ready');
   assert.ok(m.lines.some(([, msg]) => /^\[capri\] display: wayland-generic \(wayland\/other, backend generic, /.test(msg)),
     'the display line names the environment facts and the serving backend');
   assert.ok(m.lines.some(([, msg]) => msg === '[capri] input: passthrough'), 'the input line names the port strategy');
@@ -392,8 +392,8 @@ test('legacy path (CAPRI_AGENT=0): the shortcut is owned, the tray runs, will-qu
   assert.equal(m.lines.some(([l, msg]) => l === 'error' && msg.includes('platform shell:')), false);
 });
 
-test('agent path (CAPRI_AGENT=1): the screens reach the agent, the shortcut is owned, the quit kills it', async (t) => {
-  const m = await make(t, { agent: true });
+test('the default assembly: the screens reach the agent, the shortcut is owned, the quit kills it', async (t) => {
+  const m = await make(t);
   assert.ok(m.lines.some(([, msg]) => /^\[capri\] display: wayland-generic \(wayland\/other, backend generic, /.test(msg)),
     'the display line names the environment facts and the serving backend');
   assert.ok(m.lines.some(([, msg]) => msg === '[capri] input: passthrough'), 'the input line names the port strategy');

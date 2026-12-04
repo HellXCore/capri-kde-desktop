@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { settingsView } = require('../../src/main/settings-view');
-const { DEFAULTS } = require('../../src/main/config');
+const { DEFAULTS } = require('../../src/main/core/config');
 const { TRAY, SETTINGS } = require('../../src/main/labels');
 
 const t = TRAY.en;

@@ -7,25 +7,21 @@
 // getter: it is assembled around this one, and only called once everything is up.
 
 const path = require('node:path');
-const { createLegacyShell } = require('../platform/shell/legacy-shell');
+const { createAgentShell } = require('../platform/shell/agent-shell');
+const { selectBackend, createBackend } = require('../platform/agent/backends');
 const { createWorkArea, overlayAreaFor } = require('../platform/shell/work-area');
 const { toRendererPayload } = require('../platform/shell/frames');
 const { createOverlayController } = require('./overlay-window');
 const { createHotkeys } = require('./hotkeys');
-const { createInputRegion: createXShape } = require('../linux/x11-input');
 const { availability } = require('../core/availability');
 const { displayInfoOf } = require('../core/geometry');
-const adapters = require('../adapters');
-const inputRegion = require('../linux/input-region');
-const linuxShot = require('../linux/screenshot');
-const { createLegacySources } = require('./legacy-sources');
 
 const OVERLAY_TITLE = 'capri-overlay';
 const PERCH_ON_TOP = true;
 
 function createDesktop({
   app, BrowserWindow, screen, globalShortcut, nativeTheme, clock, store, configRepo,
-  envFacts, useAgent, dev, smoke, host,
+  envFacts, dev, smoke, host, launcher = null,
 }) {
   let overlay = null;
   let overlayCtl = null;
@@ -65,13 +61,24 @@ function createDesktop({
     return overlayAreaFor(display, configRepo.load().rest, workAreas?.get(display.id) ?? null);
   }
 
+  // The renderer's picture is a projection of the last frame: local coordinates from the overlay's
+  // confirmed place, devices merged in. Re-projecting after the overlay moved is local work — the
+  // desktop did not change, so no frame is re-read or re-published (the port has no 'refresh').
+  const sendWindows = () => {
+    const { frame, devices } = store.get().session;
+    if (!frame || !overlay || overlay.isDestroyed()) return;
+    const windows = toRendererPayload(frame, overlayCtl.bounds(), devices);
+    store.update('session', { windows });
+    overlay.webContents.send('windows:update', windows);
+  };
+
   // Her window over to another screen (she's on her way there).
   function moveOverlay(id) {
     if (!displays().some((d) => d.id === id)) return null;
     configRepo.save({ displayId: id });
     overlayCtl.fit();
     const { area } = overlayArea();
-    desktopShell?.refresh();
+    sendWindows();
     host().refreshSessionFacts();
     return area;
   }
@@ -83,60 +90,27 @@ function createDesktop({
     workAreas.refresh(displays().map((d) => d.id)).then((changed) => {
       if (!changed) return;
       overlayCtl?.fit();
-      desktopShell?.refresh();
+      sendWindows();
     }).catch(() => {}); // intentional: a refit must never become an unhandled rejection
   };
 
   function createOverlay() {
-    if (useAgent) {
-      const { createAgentShell } = require('../platform/shell/agent-shell');
-      const { createUtilityLauncher } = require('./agent-launcher');
-      const { selectBackend, createBackend } = require('../platform/agent/backends');
-      // expected only pins backend+tier at the handshake; the agent's own report wins after ready.
-      const expected = createBackend(selectBackend(envFacts)).describe();
-      desktopShell = createAgentShell({
-        launcher: createUtilityLauncher(),
-        entry: path.join(__dirname, '..', 'platform', 'agent', 'agent-main.js'),
-        env: envFacts, expected, clock, log: console,
-      });
-    } else {
-      // The legacy capability matrix belongs to this branch now (the root no longer builds it);
-      // it goes away with the branch itself.
-      const { createCapabilities } = require('../capabilities');
-      ({ shell: desktopShell } = createLegacyShell({
-        caps: createCapabilities({ ozone: envFacts.ozone }),
-        log: console,
-        adapters,
-        inputRegion,
-        screenshot: linuxShot,
-        overlay: {
-          isDestroyed: () => !overlay || overlay.isDestroyed(),
-          getBounds: () => overlay.getBounds(),
-          getNativeWindowHandle: () => overlay.getNativeWindowHandle(),
-          setTitle: (t) => overlay.setTitle(t),
-        },
-        area: () => overlayArea().area,
-        ...createLegacySources({ userPath: (name) => app.getPath(name) }),
-        shortcuts: {
-          register: (accel, fn) => globalShortcut.register(accel, fn),
-          unregister: (accel) => globalShortcut.unregister(accel),
-          isRegistered: (accel) => globalShortcut.isRegistered(accel),
-        },
-      }));
-    }
+    // expected only pins backend+tier at the handshake; the agent's own report wins after ready.
+    const expected = createBackend(selectBackend(envFacts)).describe();
+    desktopShell = createAgentShell({
+      // The utility launcher is Electron's API (R2): required only when none was injected, so this
+      // assembly loads and runs under node --test with a fake launcher.
+      launcher: launcher || require('./agent-launcher').createUtilityLauncher(),
+      entry: path.join(__dirname, '..', 'platform', 'agent', 'agent-main.js'),
+      env: envFacts, expected, clock, log: console,
+    });
     workAreas = createWorkArea({ shell: desktopShell });
     overlayCtl = createOverlayController({
       BrowserWindow, shell: desktopShell, clock, log: console, nativeTheme,
-      // With the agent the exact XShape is set agent-side from overlay.zones; the client must
-      // not also clip the drawing with a bounding shape -> a no-op local region.
-      input: useAgent
-        ? { xshape: () => ({ set() {}, reapply() {}, close() {} }), mode: desktopShell.caps().overlay.input }
-        : {
-          // XShape reaches an X window only; a native Wayland one keeps Electron's own shape.
-          xshape: (win) => (envFacts.server === 'x11' || envFacts.server === 'xwayland' ? createXShape(win) : null),
-          mode: desktopShell.caps().overlay.input,
-        },
-      pointerSpace: useAgent ? 'global' : 'local',
+      // The exact XShape is set agent-side from overlay.zones; the client must not also clip the
+      // drawing with a bounding shape, so its local 'xshape' region is a no-op.
+      input: { xshape: () => ({ set() {}, reapply() {}, close() {} }), mode: desktopShell.caps().overlay.input },
+      pointerSpace: 'global',
       areaOf: () => overlayArea(),
       onResize: (size) => overlay?.webContents.send('overlay:resize', size),
       onRearm: () => host().sendCommand('rearmed'),
@@ -178,13 +152,6 @@ function createDesktop({
   // overlay's confirmed place, devices merged in. A new revision is a new desktop; the same
   // revision said again (refresh) is the overlay having moved — re-project, do not re-read.
   function wire() {
-    const sendWindows = () => {
-      const { frame, devices } = store.get().session;
-      if (!frame || !overlay || overlay.isDestroyed()) return;
-      const windows = toRendererPayload(frame, overlayCtl.bounds(), devices);
-      store.update('session', { windows });
-      overlay.webContents.send('windows:update', windows);
-    };
     desktopShell.observe.facts.subscribe((fact) => {
       if (fact?.kind !== 'devices') return;
       store.update('session', { devices: { usb: fact.usb, plug: fact.plug } });
@@ -202,19 +169,15 @@ function createDesktop({
     // quit, when her window may already be destroyed — sending to it throws.
     desktopShell.health.subscribe((h) => { if (h.state !== 'stopped') host().broadcastConfig(); });
     desktopShell.control.onHotkey.subscribe((id) => { if (id === 'stow') host().toggleVisible(); });
-    // The agent path's stow shortcut (P1-2): the platform owns it while ready and able, Electron
-    // stands in otherwise. LegacyShell keeps its own handover until it is removed, so this is wired
-    // only for the agent — applying it to the legacy shell would unregister the legacy fallback.
-    if (useAgent) {
-      hotkeys = createHotkeys({ shell: desktopShell, globalShortcut, onStow: () => host().toggleVisible() });
-    }
+    // The stow shortcut: the platform owns it while ready and able, Electron stands in otherwise.
+    hotkeys = createHotkeys({ shell: desktopShell, globalShortcut, onStow: () => host().toggleVisible() });
     desktopShell.health.subscribe((h) => {
       if (h.state !== 'ready') return;
       refreshWorkAreas(); // the platform may know the work area better once it is up
       // Native Wayland: her window takes the mouse only while the pointer is said to be over
       // her; if it never is, nothing reaches her, and the log says why that may be.
       if (desktopShell.caps().overlay.focus === 'compositor' && overlayCtl?.inputKind() === 'toggle') {
-        setTimeout(() => {
+        clock.setTimeout(() => {
           const s = overlayCtl?.inputStats();
           if (s && s.pointers === 0) {
             console.warn('[capri] input region: the pointer was never reported in her window\'s coordinates, so she takes no clicks. '
@@ -227,7 +190,7 @@ function createDesktop({
     const screensChanged = () => {
       desktopShell.setDisplays(displays().map(displayInfoOf));
       overlayCtl?.fit();
-      desktopShell?.refresh();
+      sendWindows();
       host().refreshSessionFacts();
       host().sendCommand('screens');
       refreshWorkAreas(); // the panels may sit differently on the new arrangement
@@ -246,12 +209,11 @@ function createDesktop({
     shell: () => desktopShell,
     ctl: () => overlayCtl,
     overlay: () => overlay,
-    cursor: () => desktopShell.cursor(),
+    cursor: () => desktopShell.observe.pointer.last() ?? null,
     availableNow: () => availability(desktopShell.caps(), desktopShell.health.last()?.state || 'idle'),
     displays, displayAt, targetDisplay, overlayArea, moveOverlay, refreshWorkAreas,
-    // The target screen in the shell's own shape: the port speaks DisplayInfo, the legacy
-    // screenshot stack still takes Electron's own display.
-    shellDisplay: () => (useAgent ? displayInfoOf(targetDisplay()) : targetDisplay()),
+    // The target screen in the port's shape (DisplayInfo): the screenshot request carries it.
+    shellDisplay: () => displayInfoOf(targetDisplay()),
   };
 }
 

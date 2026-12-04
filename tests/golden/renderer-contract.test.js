@@ -22,7 +22,7 @@ const { createFakeWindow } = require('../fakes/fake-window');
 const { createFakeClock } = require('../fakes/fake-clock');
 const { watchPower } = require('../../src/main/power');
 const { availability, rendererCaps } = require('../../src/main/core/availability');
-const { DEFAULTS } = require('../../src/main/config');
+const { DEFAULTS } = require('../../src/main/core/config');
 const { createBridge } = require('../../src/main/features/bridge');
 
 const CHANNELS = ['windows:update', 'overlay:resize', 'capri:config', 'power:state', 'claude:event'];

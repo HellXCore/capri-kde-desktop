@@ -9,11 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-// config.js asks Electron for its folder: a stand-in, as tests/settings-save.test.js does
-require.cache[require.resolve('electron')] = {
-  id: 'electron', filename: 'electron', loaded: true, exports: { app: { getPath: () => '/tmp' } },
-};
-const { DEFAULTS } = require('../src/main/config');
+const { DEFAULTS } = require('../src/main/core/config');
 
 const { createIpcRegistry } = require('../src/main/app/ipc/registry');
 const { registerOverlayChannels, configPatchSchema } = require('../src/main/app/ipc/channels/overlay');

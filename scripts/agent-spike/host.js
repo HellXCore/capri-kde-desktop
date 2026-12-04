@@ -23,7 +23,7 @@ function variants() {
   if (!app.isPackaged) {
     return [{
       entry: path.join(__dirname, 'probe.js'),
-      dbus: path.join(ROOT, 'src', 'main', 'linux', 'dbus-mini.js'),
+      dbus: path.join(ROOT, 'src', 'main', 'platform', 'agent', 'lib', 'dbus-mini.js'),
       koffi: require.resolve('koffi'),
     }];
   }

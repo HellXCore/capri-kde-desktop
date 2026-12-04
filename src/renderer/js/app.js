@@ -98,7 +98,7 @@ async function boot() {
 
   const mission = new Mission();
   const brain = new Brain({ capri, panel, voice, host, mission, lang: config.lang, assistant: config.assistant });
-  brain.caps = config.caps || {}; // what works on this computer (main's capabilities.js): guide, setup, chat
+  brain.caps = config.caps || {}; // what works on this computer (main's availability.js): guide, setup, chat
 
   // Sync interactive window areas on Linux (XWayland)
   let shapeRaf = 0;

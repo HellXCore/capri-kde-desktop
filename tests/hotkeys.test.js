@@ -88,8 +88,9 @@ test('the handover repeats with no latch and no double registration (R8)', async
   assert.equal(n('register'), n('unregister')); // ends handed to the platform; never two at once
 });
 
-test('the accelerator matches the legacy shell\'s until legacy is removed', () => {
-  const { STOW_ACCEL } = require('../src/main/platform/shell/legacy-shell');
-  assert.equal(STOW.accel, STOW_ACCEL);
+// Legacy is gone: the accelerator is pinned here. The tray template and the KWin script's
+// ShortcutHandler name the same one; changing it must be a deliberate, tested decision.
+test('the stow shortcut is the pinned Ctrl+Alt+C', () => {
+  assert.equal(STOW.accel, 'Ctrl+Alt+C');
   assert.equal(STOW.id, 'stow');
 });

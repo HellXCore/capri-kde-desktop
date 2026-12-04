@@ -45,12 +45,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y qt6-declarative-dev-tools
-      # No npm ci: kwin-bridge, dbus-mini, x11, devices, games, wayland-toggle and the agent's
-      # kwin backend use only Node builtins
-      - name: KWin bridge and helper
+      # No npm ci: the agent's kwin backend, the agent protocol and the fakes these tests use
+      # need only Node builtins; koffi is required lazily and never loaded on the fake bus
+      - name: KWin backend and helper (agent)
         env:
           CAPRI_REQUIRE_QML: '1'
-        run: node --test tests/kwin-bridge.test.js tests/kwin-bridge-load.test.js tests/kwin-script.test.js
+        run: node --test tests/kwin-backend.test.js
 
   build:
     name: Build Linux x64 (.deb & .AppImage)

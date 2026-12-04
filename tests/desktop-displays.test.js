@@ -56,7 +56,7 @@ function stateOnSecondMonitor() {
   return state;
 }
 
-function make(t, { useAgent = true } = {}) {
+function make(t) {
   const clock = createFakeClock();
   const state = stateOnSecondMonitor();
   const screenEvents = new EventEmitter();
@@ -113,7 +113,7 @@ function make(t, { useAgent = true } = {}) {
   const desktop = createDesktop({
     app: electron.app, BrowserWindow, screen, globalShortcut, nativeTheme: null,
     clock, store, configRepo, envFacts: ENV,
-    useAgent, dev: false, smoke: false, host: () => host,
+    dev: false, smoke: false, host: () => host,
   });
   t.after(async () => { await desktop.stop(); await flush(); });
   return { desktop, store, clock, sent, made, screenEvents, setScreens: (l) => { list = l; } };
@@ -156,9 +156,7 @@ test('a screen change tells the agent again, before the frame is re-projected', 
   }]);
 });
 
-test('shellDisplay: the port\'s shape for the agent, Electron\'s own for the legacy shell', (t) => {
-  const agent = make(t, { useAgent: true });
-  assert.deepEqual(agent.desktop.shellDisplay(), INFO_1);
-  const legacy = make(t, { useAgent: false });
-  assert.equal(legacy.desktop.shellDisplay(), SCREEN_1); // the very object the legacy screenshot stack reads
+test('shellDisplay: the port\'s shape (DisplayInfo), always', (t) => {
+const m = make(t);
+assert.deepEqual(m.desktop.shellDisplay(), INFO_1);
 });

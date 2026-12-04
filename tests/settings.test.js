@@ -7,7 +7,7 @@ const { EventEmitter } = require('node:events');
 const { settingsView, SECTIONS } = require('../src/main/settings-view');
 const { createSettingsWindow } = require('../src/main/settings-window');
 const { TRAY, SETTINGS, LANGS } = require('../src/main/labels');
-const { DEFAULTS } = require('../src/main/config');
+const { DEFAULTS } = require('../src/main/core/config');
 
 const facts = (extra = {}) => ({
   cfg: { ...DEFAULTS },

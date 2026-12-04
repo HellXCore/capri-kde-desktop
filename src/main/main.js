@@ -33,7 +33,6 @@ const llm = require('./llm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const DEV = process.argv.includes('--dev');
 const SMOKE = process.argv.includes('--smoke-test');
-const USE_AGENT = process.env.CAPRI_AGENT === '1';
 const PORT = Number(process.env.CAPRI_PORT) || 47823;
 const clock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
 
@@ -76,7 +75,7 @@ function main() {
     serveProtocol({ protocol, net, root: ROOT, soundsDir: () => path.join(app.getPath('userData'), 'sounds') });
     desktop = createDesktop({
       app, BrowserWindow, screen, globalShortcut, nativeTheme, clock, store, configRepo,
-      envFacts, useAgent: USE_AGENT, dev: DEV, smoke: SMOKE, host: () => host,
+      envFacts, dev: DEV, smoke: SMOKE, host: () => host,
     });
     host = createHost({
       app, shell, fs, store, configRepo, clock, desktop, llm, root: ROOT, port: PORT,

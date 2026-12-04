@@ -1,7 +1,7 @@
 'use strict';
 
 // The DesktopShell contract (core/ports.js): one set of checks every implementation must pass —
-// FakeShell, LegacyShell (until it is removed), AgentShell over each transport. Plain Node, no
+// FakeShell, AgentShell over each transport. Plain Node, no
 // Electron, no desktop: makeShell brings an isolated world (fake bus, fake X, fake exec), so a
 // request method can never touch the real system even though the contract calls it.
 //
