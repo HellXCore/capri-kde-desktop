@@ -13,7 +13,7 @@
 // or speaking a protocol version this build does not, is a build mismatch: 'failed', no retry loop.
 
 const { PROTO, createCodec, encode } = require('../agent/protocol');
-const { supervise } = require('../../core/supervisor');
+const { supervise, DEFAULT_POLICY } = require('../../core/supervisor');
 const { createLogger } = require('../../core/log');
 const { v } = require('../../core/validate');
 const { createDesiredState } = require('./state');
@@ -91,6 +91,9 @@ function createAgentShell({
   // their [agent] scope, so they are relayed to the raw sink untouched (no double prefix).
   const log = createLogger({ scope: 'capri', sink });
   const codec = createCodec({ log });
+  // The handshake deadline is the supervisor's own start window: the process being up is not
+  // the agent answering hello.
+  const handshakeMs = policy?.startTimeoutMs ?? DEFAULT_POLICY.startTimeoutMs;
   const wish = createDesiredState({ env });
   const health = observable();
   const frames = observable();
@@ -107,6 +110,7 @@ function createAgentShell({
   /** @type {string|null} */ let why = null;         // the supervisor's last reason
   /** @type {Capabilities|null} */ let reported = null;
   /** @type {any} */ let beatTimer = null;
+  /** @type {any} */ let handshakeTimer = null;
   /** @type {Promise<void>|null} */ let started = null;
   /** @type {{ resolve: (v?: any) => void, reject: (e: any) => void }|null} */ let firstReady = null;
   let nextId = 1;
@@ -139,7 +143,15 @@ function createAgentShell({
     beatTimer = clock.setTimeout(() => { beatTimer = null; lost(`no beat for ${beatTimeoutMs} ms`); }, beatTimeoutMs);
   };
 
-  const detach = () => { current = null; live = false; clearBeat(); };
+  // A process that never answers hello is a failed attempt like any other: the deadline turns
+  // it into a retry instead of a shell stuck in 'starting' forever.
+  const clearHandshake = () => { if (handshakeTimer !== null) clock.clearTimeout(handshakeTimer); handshakeTimer = null; };
+  const armHandshake = () => {
+    clearHandshake();
+    handshakeTimer = clock.setTimeout(() => { handshakeTimer = null; lost(`no ready within ${handshakeMs} ms`); }, handshakeMs);
+  };
+
+  const detach = () => { current = null; live = false; clearBeat(); clearHandshake(); };
 
   // The channel went away under us: the process is restarted by the supervisor, and what was in
   // flight is refused with a code that says why (a caller may retry; the wishes are replayed).
@@ -260,13 +272,15 @@ function createAgentShell({
     const payload = /** @type {any} */ (msg.payload || {});
     switch (msg.type) {
       case 'ready': {
+        clearHandshake();
         if (payload.caps.backend !== expected.backend || payload.caps.tier !== expected.tier) {
           return refuse(failure('backend-mismatch',
             `the agent runs the ${payload.caps.backend} backend, this build expects ${expected.backend}`));
         }
         reported = payload.caps;
         live = true;
-        agentReason = null;
+        // The backend's own health word (its watch may still be starting) is not the handshake's
++       // to clear: only a health event, or the supervisor leaving 'ready', resets it.
         wish.replay(post);
         armBeat();
         const was = sup.state();
@@ -325,6 +339,7 @@ function createAgentShell({
     h.transport.onMessage(onMessage);
     h.transport.onClose((reason) => { if (current === h) lost(reason || 'the transport closed'); });
     wish.hello(post);
+    armHandshake();
   };
 
   const sup = supervise({

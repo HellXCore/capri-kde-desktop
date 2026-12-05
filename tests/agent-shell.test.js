@@ -10,6 +10,7 @@ const { createAgentShell } = require('../src/main/platform/shell/agent-shell');
 const { createFakeClock } = require('./fakes/fake-clock');
 const { memoryLauncher } = require('./fakes/agent-launcher');
 const { memoryPair } = require('../src/main/platform/agent/transport/memory');
+const { encode } = require('../src/main/platform/agent/protocol');
 const { CAPS } = require('./fakes/agent-fake');
 const { ENV, DISPLAY } = require('./fakes/agent-messages');
 const { recordingLog } = require('./fakes/helpers');
@@ -329,6 +330,64 @@ test('health says starting until the agent itself says ready; requests are refus
   await assert.rejects(shell.os.windows(), { code: 'agent-unavailable' });
   await shell.stop();
   await assert.rejects(started, { code: 'stopped' });
+  assert.equal(clock.pending, 0);
+});
+
+// The process is up but the agent never answers hello. The supervisor's own
+// start window ended when launcher.start resolved, so nothing retried: the shell sat in
+// 'starting' forever. A handshake deadline turns the silence into a failed attempt + retry.
+test('an agent that never answers hello: the handshake deadline turns it into a retry', async () => {
+  const clock = createFakeClock();
+  const made = [];
+  const launcher = {
+    async start() {
+      const [host] = memoryPair(); // nobody on the far end: hello is never answered
+      made.push(host);
+      return { transport: host, kill: () => host.close() };
+    },
+  };
+  const log = { debug() {}, info() {}, warn() {}, error() {} };
+  const policy = { backoffMs: [10, 20, 40], stableAfterMs: 1000, startTimeoutMs: 50 };
+  const shell = createAgentShell({ launcher, entry: 'silent', env: ENV, expected: CAPS, clock, log, policy });
+  const started = shell.start();
+  await flush();
+  assert.equal(shell.health.last().state, 'starting');
+  clock.advance(policy.startTimeoutMs - 1);
+  assert.equal(shell.health.last().state, 'starting'); // was: starting forever, no retry
+  assert.equal(made.length, 1);
+  clock.advance(1);
+  assert.equal(shell.health.last().state, 'degraded');
+  clock.advance(policy.backoffMs[0]);
+  await flush();
+  assert.equal(made.length, 2); // a fresh process, a fresh hello
+  assert.equal(shell.health.last().state, 'starting');
+  await shell.stop();
+  await assert.rejects(started, { code: 'stopped' });
+  assert.equal(clock.pending, 0);
+});
+
+// kwin/x11 emit health:degraded ("watch is starting") BEFORE the agent's ready.
+// The ready handler cleared agentReason, so the shell reported 'ready' while the watch was down.
+test('the watch starting before ready: the shell stays degraded until the watch says ready', async () => {
+  const clock = createFakeClock();
+  const [host, far] = memoryPair();
+  const launcher = { async start() { return { transport: host, kill: () => host.close() }; } };
+  const log = { debug() {}, info() {}, warn() {}, error() {} };
+  const shell = createAgentShell({ launcher, entry: 'manual', env: ENV, expected: CAPS, clock, log });
+  const started = shell.start();
+  await flush();
+  far.send(encode({ kind: 'evt', type: 'health', payload: { state: 'degraded', reason: 'the kwin watch is starting' } }));
+  await flush();
+  assert.equal(shell.health.last().state, 'starting'); // the handshake has not happened yet
+  far.send(encode({ kind: 'evt', type: 'ready', payload: { proto: 1, caps: CAPS } }));
+  await flush();
+  await started;
+  // was { state: 'ready' }: the handshake clobbered the watch's own degraded word
+  assert.deepEqual(shell.health.last(), { state: 'degraded', reason: 'the kwin watch is starting' });
+  far.send(encode({ kind: 'evt', type: 'health', payload: { state: 'ready' } }));
+  await flush();
+  assert.deepEqual(shell.health.last(), { state: 'ready' });
+  await shell.stop();
   assert.equal(clock.pending, 0);
 });
 
