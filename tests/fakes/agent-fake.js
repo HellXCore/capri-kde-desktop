@@ -11,6 +11,7 @@
 const { createCodec, encode } = require('../../src/main/platform/agent/protocol');
 const { nodeIpcTransport } = require('../../src/main/platform/agent/transport/node-ipc');
 const { RESULTS } = require('./agent-messages');
+const { silentLog } = require('./helpers'); 
 
 const CAPS = {
   tier: 1, backend: 'kwin', windows: true, pointer: true,
@@ -24,9 +25,7 @@ const EVENTS = {
   'fake.health': 'health', 'fake.actual': 'overlay.actual', 'fake.beat': 'beat',
 };
 
-const silent = { debug() {}, info() {}, warn() {}, error() {} };
-
-function fakeAgentOn(transport, { caps = CAPS, beatMs = 1000, log = silent, onExit = () => {} } = {}) {
+function fakeAgentOn(transport, { caps = CAPS, beatMs = 1000, log = silentLog, onExit = () => {} } = {}) {
   const codec = createCodec({ log });
   const received = [];      // every catalog message, decoded
   const held = [];          // requests parked by fake.stall

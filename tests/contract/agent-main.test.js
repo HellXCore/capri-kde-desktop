@@ -14,17 +14,11 @@ const { describeGeneric } = require('../../src/main/platform/agent/backends/gene
 const { forkLauncher } = require('../fakes/agent-launcher');
 const { CAPS } = require('../fakes/agent-fake');
 const { ENV } = require('../fakes/agent-messages');
+const { silent, until } = require('../fakes/helpers');
+
 
 const ENTRY = path.join(__dirname, '..', 'fakes', 'agent-main-entry.js');
 const realClock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
-const silent = { debug() {}, info() {}, warn() {}, error() {} };
-const until = async (fn, ms = 5000) => {
-  const t0 = Date.now();
-  while (!fn()) {
-    if (Date.now() - t0 > ms) throw new Error('timed out waiting for the agent');
-    await new Promise((r) => setTimeout(r, 10));
-  }
-};
 
 runShellContract('AgentShell + forked agent-main (FakeBackend)', (t) => {
   const launcher = forkLauncher(ENTRY, ['--fake']);

@@ -6,15 +6,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const http = require('node:http');
 const net = require('node:net');
 const { once } = require('node:events');
 const { createBridge, hostAllowed } = require('../src/main/features/bridge');
 const { createFakeClock } = require('./fakes/fake-clock');
+const { silentLog } = require('./fakes/helpers');  
 
-const silent = { debug() {}, info() {}, warn() {}, error() {} };
 const realClock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
 const flush = () => new Promise((r) => setImmediate(r));
 
@@ -32,7 +30,7 @@ function request(port, { method = 'GET', path = '/health', headers = {}, body } 
 
 async function make(t, over = {}) {
   const events = [];
-  const bridge = createBridge({ port: 0, clock: realClock, log: silent, onEvent: (evt) => events.push(evt), ...over });
+  const bridge = createBridge({ port: 0, clock: realClock, log: silentLog, onEvent: (evt) => events.push(evt), ...over });
   t.after(() => bridge.stop());
   await bridge.start();
   return { bridge, events, port: bridge.address().port };
@@ -124,7 +122,7 @@ test('a taken port is a retry, not a latch: the bridge comes up when the port fr
   await once(blocker, 'listening');
   const port = blocker.address().port;
   const clock = createFakeClock();
-  const bridge = createBridge({ port, clock, log: silent, onEvent: () => {} });
+  const bridge = createBridge({ port, clock, log: silentLog, onEvent: () => {} });
   t.after(() => bridge.stop());
   const started = bridge.start();
   for (let i = 0; i < 50 && bridge.state() !== 'degraded'; i++) await flush();
@@ -139,7 +137,7 @@ test('a taken port is a retry, not a latch: the bridge comes up when the port fr
 });
 
 test('start is idempotent; stop closes the socket and is final', async () => {
-  const bridge = createBridge({ port: 0, clock: realClock, log: silent, onEvent: () => {} });
+  const bridge = createBridge({ port: 0, clock: realClock, log: silentLog, onEvent: () => {} });
   const first = bridge.start();
   assert.equal(bridge.start(), first);
   await first;
@@ -159,18 +157,10 @@ test('stop before the first listen rejects the start promise, no timers left', a
   await once(blocker, 'listening');
   t.after(() => new Promise((r) => blocker.close(r)));
   const clock = createFakeClock();
-  const bridge = createBridge({ port: blocker.address().port, clock, log: silent, onEvent: () => {} });
+  const bridge = createBridge({ port: blocker.address().port, clock, log: silentLog, onEvent: () => {} });
   const started = bridge.start();
   const refused = assert.rejects(started, { code: 'stopped' });
   await bridge.stop();
   await refused;
   assert.equal(clock.pending, 0);
-});
-
-test('main wires the bridge supervised, and the debug routes only under --dev', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');
-  assert.match(src, /require\('\.\/features\/bridge'\)/);
-  assert.match(src, /debug: DEV \? createDebugHandler\(/);
-  assert.match(src, /bridge\.start\(\)/);
-  assert.doesNotMatch(src, /require\('\.\/bridge'\)/);
 });

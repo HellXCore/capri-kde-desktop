@@ -28,6 +28,8 @@ function createDesktop({
   let desktopShell = null;
   let workAreas = null;
   let hotkeys = null;
+  // The one-shot "the pointer never reached her" check below: one at a time, dropped at stop.
+  let pointerWatch = null;
 
   // Your screens. In --dev with CAPRI_SCREENS=2 and only one screen, it's cut in two halves side
   // by side, to try her going from one to the other without a second monitor.
@@ -167,7 +169,13 @@ function createDesktop({
     });
     // What she offers follows the shell's life cycle. Not on 'stopped': that is the teardown at
     // quit, when her window may already be destroyed — sending to it throws.
-    desktopShell.health.subscribe((h) => { if (h.state !== 'stopped') host().broadcastConfig(); });
+    desktopShell.health.subscribe((h) => {
+      // A restarted agent counts revisions from zero: the old picture must not outvote it.
+      if (h.state === 'starting' || h.state === 'degraded' || h.state === 'failed') {
+        store.update('session', { frame: null });
+      }
+      if (h.state !== 'stopped') host().broadcastConfig();
+    });
     desktopShell.control.onHotkey.subscribe((id) => { if (id === 'stow') host().toggleVisible(); });
     // The stow shortcut: the platform owns it while ready and able, Electron stands in otherwise.
     hotkeys = createHotkeys({ shell: desktopShell, globalShortcut, onStow: () => host().toggleVisible() });
@@ -177,7 +185,9 @@ function createDesktop({
       // Native Wayland: her window takes the mouse only while the pointer is said to be over
       // her; if it never is, nothing reaches her, and the log says why that may be.
       if (desktopShell.caps().overlay.focus === 'compositor' && overlayCtl?.inputKind() === 'toggle') {
-        clock.setTimeout(() => {
+        if (pointerWatch !== null) clock.clearTimeout(pointerWatch);
+        pointerWatch = clock.setTimeout(() => {
+          pointerWatch = null;
           const s = overlayCtl?.inputStats();
           if (s && s.pointers === 0) {
             console.warn('[capri] input region: the pointer was never reported in her window\'s coordinates, so she takes no clicks. '
@@ -204,7 +214,11 @@ function createDesktop({
     create: createOverlay,
     wire,
     start: () => desktopShell.start(),
-    stop: () => { hotkeys?.stop(); return desktopShell?.stop(); },
+    stop: () => {
+      hotkeys?.stop();
+      if (pointerWatch !== null) { clock.clearTimeout(pointerWatch); pointerWatch = null; }
+      return desktopShell?.stop();
+    },
     close: () => overlayCtl?.close(),
     shell: () => desktopShell,
     ctl: () => overlayCtl,

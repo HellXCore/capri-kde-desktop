@@ -1,23 +1,13 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const { pathToFileURL } = require('node:url');
-
-// Her chat goes by main's capabilities (forRenderer): what isn't there is neither offered to her model
-// nor run, and never reported done.
-const load = async () => {
-  globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // util.js reads it on import
-  const url = (file) => pathToFileURL(path.resolve(__dirname, '../src/renderer/js', file)).href;
-  const [{ Chat }, { linesFor }] = await Promise.all([import(url('chat.js')), import(url('lines.js'))]);
-  return { Chat, linesFor };
-};
+const { importRenderer } = require('./fakes/helpers');
 
 const WINDOWS = { windows: true, possess: true, closeApps: true, launchApps: true, mediaKeys: true, ollamaLaunch: true };
 const NONE = { windows: false, possess: false, closeApps: false, launchApps: false, mediaKeys: false, ollamaLaunch: false };
 
 async function chatWith(caps) {
-  const { Chat, linesFor } = await load();
+  const [{ Chat }, { linesFor }] = await Promise.all([importRenderer('chat.js'), importRenderer('lines.js')]);
   const calls = [];
   const said = [];
   const faces = [];

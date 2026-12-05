@@ -1,8 +1,10 @@
 'use strict';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
+
+const { importRenderer } = require('./fakes/helpers');
 const { langBase, langSetting, resolveLang } = require('../src/main/lang');
 const { TRAY, LANGS } = require('../src/main/labels');
 
@@ -120,7 +122,7 @@ test('every tray dictionary has the same keys, and Auto names the language it gi
 });
 
 test('her lines: same keys in every language, English for a language she does not speak', async () => {
-  const { linesFor } = await import(pathToFileURL(path.resolve(__dirname, '../src/renderer/js/lines.js')).href);
+  const { linesFor } = await importRenderer('lines.js');
   for (const assistant of ['claude', 'codex', 'agy']) {
     const keys = shape(linesFor('en', assistant));
     for (const code of LANGS) assert.deepEqual(shape(linesFor(code, assistant)), keys, `${assistant}:${code}`);

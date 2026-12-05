@@ -134,37 +134,40 @@ const GROUPS = [
   ['updates', 'updates:install', 'invoke', 2, true, 'yes'],
 ];
 
-for (const [group, channel, kind, own, valid, invalid] of GROUPS) {
-  test(`${group}: a foreign window role is refused and logged (${channel})`, async () => {
+test('every group: a foreign window role is refused and logged, the handler never runs', async () => {
+  for (const [group, channel, kind, own, valid] of GROUPS) {
     const h = harness();
     const foreign = own === 1 ? 2 : 1;
     const before = h.calls.length;
     const result = kind === 'invoke' ? await h.invoke(channel, valid, foreign) : h.send(channel, valid, foreign);
-    if (kind === 'invoke') assert.equal(result, null);
-    assert.ok(h.refused(channel), `${channel} refusal logged`);
-    assert.equal(h.calls.length, before, 'the handler never ran');
-  });
-
-  if (invalid !== undefined) {
-    test(`${group}: an invalid payload is refused and logged (${channel})`, async () => {
-      const h = harness();
-      const before = h.calls.length;
-      const result = kind === 'invoke' ? await h.invoke(channel, invalid, own) : h.send(channel, invalid, own);
-      if (kind === 'invoke') assert.equal(result, null);
-      assert.ok(h.refused(channel), `${channel} refusal logged`);
-      assert.equal(h.calls.length, before, 'the handler never ran');
-    });
+    if (kind === 'invoke') assert.equal(result, null, `${group} (${channel}): a refused invoke must resolve null`);
+    assert.ok(h.refused(channel), `${group} (${channel}): the refusal was not logged`);
+    assert.equal(h.calls.length, before, `${group} (${channel}): the handler ran for a foreign role`);
   }
+});
 
-  test(`${group}: a valid call from its own window reaches the handler (${channel})`, async () => {
+test('every group: an invalid payload is refused and logged, the handler never runs', async () => {
+  for (const [group, channel, kind, own, , invalid] of GROUPS) {
+    if (invalid === undefined) continue; // guide:tray takes no payload: nothing to malform
+    const h = harness();
+    const before = h.calls.length;
+    const result = kind === 'invoke' ? await h.invoke(channel, invalid, own) : h.send(channel, invalid, own);
+    if (kind === 'invoke') assert.equal(result, null, `${group} (${channel}): a refused invoke must resolve null`);
+    assert.ok(h.refused(channel), `${group} (${channel}): the refusal was not logged`);
+    assert.equal(h.calls.length, before, `${group} (${channel}): the handler ran on an invalid payload`);
+  }
+});
+
+test('every group: a valid call from its own window reaches the handler exactly once', async () => {
+  for (const [group, channel, kind, own, valid] of GROUPS) {
     const h = harness();
     const before = h.calls.length;
     if (kind === 'invoke') await h.invoke(channel, valid, own);
     else h.send(channel, valid, own);
-    assert.equal(h.calls.length, before + 1, 'the handler ran once');
-    assert.equal(h.refused(channel), false);
-  });
-}
+    assert.equal(h.calls.length, before + 1, `${group} (${channel}): the handler did not run exactly once`);
+    assert.equal(h.refused(channel), false, `${group} (${channel}): a valid call was refused`);
+  }
+});
 
 test('settings: every settings/updates channel refuses the overlay window', async () => {
   const h = harness();

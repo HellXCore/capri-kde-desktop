@@ -12,8 +12,7 @@ const path = require('node:path');
 const { createFiles } = require('../src/main/platform/agent/services/files');
 const { createServices } = require('../src/main/platform/agent/services');
 const { createFakeClock } = require('./fakes/fake-clock');
-
-const silent = { debug() {}, info() {}, warn() {}, error() {} };
+const { silent } = require('./fakes/helpers');
 
 function home(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-files-'));

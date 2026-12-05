@@ -11,8 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createServices } = require('../src/main/platform/agent/services');
 const { createFakeClock } = require('./fakes/fake-clock');
-
-const silent = { debug() {}, info() {}, warn() {}, error() {} };
+const { silentLog } = require('./fakes/helpers'); 
 
 const manifest = (id, name) => `"appid" "${id}"\n"name" "${name}"\n"installdir" "${name}"\n`;
 
@@ -51,7 +50,7 @@ function make(t, opts) {
   const dir = fixture(t, opts);
   const services = createServices({
     exec: async () => '', connectBus: async () => { throw new Error('no bus'); },
-    clock: createFakeClock(), log: silent,
+    clock: createFakeClock(), log: silentLog,
     home: dir, env: { XDG_DATA_HOME: dir, PATH: '/usr/bin' }, fs: scoped(dir),
   });
   return { dir, services };

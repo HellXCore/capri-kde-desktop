@@ -2,15 +2,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { createBridge } = require('../src/main/features/bridge');
 const { configure, EVENTS } = require('../scripts/install-codex-hooks');
+const { withHermeticHooksEnv, silentLog } = require('./fakes/helpers');
 
 const realClock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
-const silentLog = { debug() {}, info() {}, warn() {}, error() {} };
 
 function invoke(script, input, port) {
   return new Promise((resolve, reject) => {
@@ -142,41 +141,33 @@ test('Codex onboarding, guide, and chat use Codex in every language; Claude text
   assert.doesNotMatch(chat.persona(), /Claude/);
 });
 
-test('installer preserves other hooks, is idempotent, backs up, and uninstalls only Capri', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-hooks-'));
-  const old = process.env.CODEX_HOME;
-  process.env.CODEX_HOME = dir;
-  try {
-    const file = path.join(dir, 'hooks.json');
-    const original = { other: true, hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo existing' }] }] } };
-    fs.writeFileSync(file, JSON.stringify(original));
-    configure();
-    const codex = require('../scripts/install-codex-hooks');
-    const { assistant } = require('../src/main/assistants');
-    assert.equal(codex.status().installed, true);
-    assert.equal(assistant('auto').id, 'codex');
-    assert.equal(assistant('codex').hooks, codex);
-    assert.match(assistant('codex').help, /hooks/);
-    assert.equal(assistant('claude').hooks, require('../scripts/install-hooks'));
-    const installed = fs.readFileSync(file, 'utf8');
-    const parsed = JSON.parse(installed);
-    for (const event of EVENTS) assert.ok(parsed.hooks[event].some((g) => g.hooks.some((h) => h.command.includes('capri-codex-hook.js'))));
-    assert.equal(parsed.hooks.Stop[0].hooks[0].command, 'echo existing');
-    const backupCount = fs.readdirSync(dir).length;
-    assert.equal(backupCount, 2);
-    configure();
-    assert.equal(fs.readFileSync(file, 'utf8'), installed);
-    assert.equal(fs.readdirSync(dir).length, backupCount);
-    configure(true);
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), original);
-    fs.writeFileSync(file, '{broken');
-    assert.throws(() => configure());
-    assert.equal(fs.readFileSync(file, 'utf8'), '{broken');
-  } finally {
-    if (old === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = old;
-    // Only the exact temporary directory created above is removed.
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+test('installer preserves other hooks, is idempotent, backs up, and uninstalls only Capri', (t) => {
+  const dir = withHermeticHooksEnv(t, { prefix: 'capri-hooks-' });
+  const file = path.join(dir, 'hooks.json');
+  const original = { other: true, hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo existing' }] }] } };
+  fs.writeFileSync(file, JSON.stringify(original));
+  configure();
+  const codex = require('../scripts/install-codex-hooks');
+  const { assistant } = require('../src/main/assistants');
+  assert.equal(codex.status().installed, true);
+  assert.equal(assistant('auto').id, 'codex');
+  assert.equal(assistant('codex').hooks, codex);
+  assert.match(assistant('codex').help, /hooks/);
+  assert.equal(assistant('claude').hooks, require('../scripts/install-hooks'));
+  const installed = fs.readFileSync(file, 'utf8');
+  const parsed = JSON.parse(installed);
+  for (const event of EVENTS) assert.ok(parsed.hooks[event].some((g) => g.hooks.some((h) => h.command.includes('capri-codex-hook.js'))));
+  assert.equal(parsed.hooks.Stop[0].hooks[0].command, 'echo existing');
+  const backupCount = fs.readdirSync(dir).length;
+  assert.equal(backupCount, 2);
+  configure();
+  assert.equal(fs.readFileSync(file, 'utf8'), installed);
+  assert.equal(fs.readdirSync(dir).length, backupCount);
+  configure(true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), original);
+  fs.writeFileSync(file, '{broken');
+  assert.throws(() => configure());
+  assert.equal(fs.readFileSync(file, 'utf8'), '{broken');
 });
 
 test('Antigravity: its events reach her as its own sessions, and its hook never decides for it', async (t) => {

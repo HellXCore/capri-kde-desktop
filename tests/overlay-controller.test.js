@@ -219,69 +219,110 @@ function rng(seed) {
 const INPUTS = ['xshape', 'toggle', 'passthrough'];
 const SIDES = ['client', 'compositor'];
 
-for (const input of INPUTS) for (const place of SIDES) for (const stacking of SIDES) for (const focus of SIDES) {
-  test(`invariant: ${input} / place=${place} stacking=${stacking} focus=${focus}`, () => {
-    for (let seed = 1; seed <= 4; seed++) {
-      const rand = rng(seed * 7919);
-      const m = make({ overlay: { input, place, stacking, focus } });
-      m.create({ managed: focus === 'compositor' });
-      const fw = m.fw();
-      let zones = [];
-      let pointer = null;
-      const pick = (arr) => arr[Math.floor(rand() * arr.length)];
-      const inZone = () => Boolean(pointer) && zones.some((r) => (
-        pointer.x >= r.x - PADDING && pointer.x <= r.x + r.width + PADDING
-        && pointer.y >= r.y - PADDING && pointer.y <= r.y + r.height + PADDING));
+// One seed of one combination: the invariant checked before the first event, after each of the 30,
+// and once the give-back grace has settled. Every assertion names the whole combination, so a
+// failure says exactly which of the 96 worlds broke.
+function invariantCase({ input, place, stacking, focus, seed }) {
+  const where = `${input} / place=${place} stacking=${stacking} focus=${focus} seed=${seed}`;
+  const rand = rng(seed * 7919);
+  const m = make({ overlay: { input, place, stacking, focus } });
+  m.create({ managed: focus === 'compositor' });
+  const fw = m.fw();
+  let zones = [];
+  let pointer = null;
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+  const inZone = () => Boolean(pointer) && zones.some((r) => (
+    pointer.x >= r.x - PADDING && pointer.x <= r.x + r.width + PADDING
+    && pointer.y >= r.y - PADDING && pointer.y <= r.y + r.height + PADDING));
 
-      // Either the window ignores the mouse, or the pointer is inside an interactive zone. The
-      // toggle's give-back grace is settled before judging; the shape strategies must always
-      // carry exactly the zones (empty: nowhere).
-      const check = () => {
-        if (input === 'passthrough') {
-          const last = fw.last('setIgnoreMouseEvents');
-          assert.ok(last && last.args[0] === true, `seed ${seed}: passthrough took the mouse`);
-        } else if (input === 'toggle') {
-          if (m.ctl.inputState().ignoring === false && !inZone()) {
-            m.clock.advance(LEAVE_MS);
-            assert.equal(m.ctl.inputState().ignoring, true, `seed ${seed}: the mouse was kept outside every zone`);
-          }
-        } else {
-          const want = zones
-            .map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }))
-            .filter((r) => r.width > 0 && r.height > 0);
-          assert.deepEqual(fw.last('setShape').args[0], want.length ? want : OFFSCREEN, `seed ${seed}: the shape is not the zones`);
-        }
-      };
-
-      check();
-      for (let i = 0; i < 30; i++) {
-        const ev = pick(['resize', 'show', 'theme', 'pointer', 'zones', 'focus', 'moved', 'maximize']);
-        if (ev === 'zones') {
-          zones = Array.from({ length: Math.floor(rand() * 4) }, () => ({
-            x: Math.floor(rand() * 1800), y: Math.floor(rand() * 900),
-            width: Math.floor(rand() * 300), height: Math.floor(rand() * 200),
-          }));
-          m.ctl.setZones({ rects: zones, dpr: 1 });
-        } else if (ev === 'pointer') {
-          pointer = { x: Math.floor(rand() * 1920), y: Math.floor(rand() * 1040) };
-          m.fake.emitPointer(pointer);
-        } else if (ev === 'theme') {
-          m.theme.emit('updated');
-        } else if (ev === 'focus') {
-          m.ctl.focus(rand() < 0.5);
-        } else if (ev === 'resize') {
-          m.setArea({ x: 0, y: 0, width: 1280 + Math.floor(rand() * 600), height: 800 });
-          m.ctl.fit();
-          fw.emit('resize');
-        } else {
-          fw.emit(ev);
-        }
-        m.clock.advance(0); // the deferred reapplies
-        check();
+  // Either the window ignores the mouse, or the pointer is inside an interactive zone. The
+  // toggle's give-back grace is settled before judging; the shape strategies must always
+  // carry exactly the zones (empty: nowhere).
+  const check = () => {
+    if (input === 'passthrough') {
+      const last = fw.last('setIgnoreMouseEvents');
+      assert.ok(last && last.args[0] === true, `${where}: passthrough took the mouse`);
+    } else if (input === 'toggle') {
+      if (m.ctl.inputState().ignoring === false && !inZone()) {
+        m.clock.advance(LEAVE_MS);
+        assert.equal(m.ctl.inputState().ignoring, true, `${where}: the mouse was kept outside every zone`);
       }
-      m.clock.advance(LEAVE_MS);
-      check();
-      m.ctl.close();
+    } else {
+      const want = zones
+        .map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }))
+        .filter((r) => r.width > 0 && r.height > 0);
+      assert.deepEqual(fw.last('setShape').args[0], want.length ? want : OFFSCREEN, `${where}: the shape is not the zones`);
+    }
+  };
+
+  check();
+  for (let i = 0; i < 30; i++) {
+    const ev = pick(['resize', 'show', 'theme', 'pointer', 'zones', 'focus', 'moved', 'maximize']);
+    if (ev === 'zones') {
+      zones = Array.from({ length: Math.floor(rand() * 4) }, () => ({
+        x: Math.floor(rand() * 1800), y: Math.floor(rand() * 900),
+        width: Math.floor(rand() * 300), height: Math.floor(rand() * 200),
+      }));
+      m.ctl.setZones({ rects: zones, dpr: 1 });
+    } else if (ev === 'pointer') {
+      pointer = { x: Math.floor(rand() * 1920), y: Math.floor(rand() * 1040) };
+      m.fake.emitPointer(pointer);
+    } else if (ev === 'theme') {
+      m.theme.emit('updated');
+    } else if (ev === 'focus') {
+      m.ctl.focus(rand() < 0.5);
+    } else if (ev === 'resize') {
+      m.setArea({ x: 0, y: 0, width: 1280 + Math.floor(rand() * 600), height: 800 });
+      m.ctl.fit();
+      fw.emit('resize');
+    } else {
+      fw.emit(ev);
+    }
+    m.clock.advance(0); // the deferred reapplies
+    check();
+  }
+  m.clock.advance(LEAVE_MS);
+  check();
+  m.ctl.close();
+}
+
+// Three tests instead of twenty-four: the same place x stacking x focus x 4 seeds under each
+// input strategy — 96 worlds, 2 880 event steps, nothing dropped.
+for (const input of INPUTS) {
+  test(`invariant: ${input} — every place/stacking/focus combination, four seeds each`, () => {
+    for (const place of SIDES) for (const stacking of SIDES) for (const focus of SIDES) {
+      for (let seed = 1; seed <= 4; seed++) invariantCase({ input, place, stacking, focus, seed });
     }
   });
 }
+
+// ---------- the pointer's coordinate space ----------
+
+// The port's observe.pointer is global DIP; LegacyShell publishes overlay-local. Only 'global'
+// localises against the confirmed bounds before feeding the input strategy.
+const POINTER_AREA = { x: 100, y: 50, width: 800, height: 600 };
+const pointerSpace = (space) => make({ overlay: { input: 'toggle', place: 'compositor' } }, {
+  pointerSpace: space,
+  areaOf: () => ({ area: POINTER_AREA, gap: 0 }),
+});
+
+test('pointerSpace global: (150,120) with bounds (100,50) reaches the strategy as (50,70)', () => {
+  const m = pointerSpace('global');
+  m.create({ managed: true });
+  m.ctl.setZones({ rects: [{ x: 40, y: 60, width: 40, height: 40 }], dpr: 1 });
+  m.fake.emitPointer({ x: 150, y: 120 });
+  assert.equal(m.ctl.inputState().ignoring, false); // (50,70) is inside the zone
+  m.fake.emitPointer({ x: 700, y: 500 });
+  m.clock.advance(200);
+  assert.equal(m.ctl.inputState().ignoring, true);
+  m.ctl.close();
+});
+
+test('pointerSpace local: the same numbers are already overlay-local (LegacyShell parity)', () => {
+  const m = pointerSpace('local');
+  m.create({ managed: true });
+  m.ctl.setZones({ rects: [{ x: 40, y: 60, width: 40, height: 40 }], dpr: 1 });
+  m.fake.emitPointer({ x: 50, y: 70 });
+  assert.equal(m.ctl.inputState().ignoring, false);
+  m.ctl.close();
+});

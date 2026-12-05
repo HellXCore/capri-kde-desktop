@@ -1,15 +1,13 @@
 'use strict';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const { pathToFileURL } = require('node:url');
+const { importRenderer } = require('./fakes/helpers');
 
 // Her initiative (initiative.js): how often her optional lines come, the lines she said lately, and
 // what always comes whatever the level (errors, permission prompts, answers, the battery running out).
-const url = (file) => pathToFileURL(path.resolve(__dirname, '../src/renderer/js', file)).href;
 const load = async () => {
-  globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // util.js reads it on import
-  const [initiative, { Brain }, { Pc }] = await Promise.all([import(url('initiative.js')), import(url('brain.js')), import(url('pc.js'))]);
+  const [initiative, { Brain }, { Pc }] = await Promise.all([importRenderer('initiative.js'), importRenderer('brain.js'), importRenderer('pc.js')]);
   return { ...initiative, Brain, Pc };
 };
 
@@ -301,10 +299,4 @@ test('brain: her language changed at run time, her click lines follow it and sti
   for (const l of ru) assert.ok(ruIdle.has(l) || ruClose.has(l), l);
   const lines = said.map((m) => m.line);
   for (let i = 1; i < lines.length; i++) assert.notEqual(lines[i], lines[i - 1]);
-});
-
-test('settings: the tray reads an unknown initiative as normal, like her settings window', () => {
-  const fs = require('node:fs');
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'core', 'views', 'tray.js'), 'utf8');
-  assert.match(src, /\['quiet', 'active'\]\.includes\(cfg\.initiative\) \? cfg\.initiative : 'normal'/);
 });

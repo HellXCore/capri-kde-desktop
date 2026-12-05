@@ -15,6 +15,7 @@ const { createFakeClock } = require('./fakes/fake-clock');
 const { createFakeBackend } = require('./fakes/agent-backend');
 const { CAPS } = require('./fakes/agent-fake');
 const { ENV, DISPLAY, FRAME, FACT } = require('./fakes/agent-messages');
+const { recordingLog } = require('./fakes/helpers');
 
 const flush = () => new Promise((r) => setImmediate(r));
 const cmd = (type, payload) => encode({ kind: 'cmd', type, payload });
@@ -25,9 +26,7 @@ const GENERIC_ENV = { server: 'wayland', desktop: 'other', plasma: null, ozone: 
 function make({ backend = createFakeBackend(), backends, ...opts } = {}) {
   const clock = createFakeClock();
   const [host, far] = memoryPair();
-  const lines = [];
-  const log = {};
-  for (const level of ['debug', 'info', 'warn', 'error']) log[level] = (m) => lines.push([level, m]);
+  const { log, lines } = recordingLog();
   const seen = [];
   let closed = null;
   host.onMessage((raw) => seen.push(raw));

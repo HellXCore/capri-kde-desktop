@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createDevices, classify, best } = require('../src/main/platform/agent/services/devices');
 const { createGames, gameIn } = require('../src/main/platform/agent/services/games');
+const { createServices } = require('../src/main/platform/agent/services');
 const { createFakeClock } = require('./fakes/fake-clock');
 
 test('classify/best: a phone before its storage, a vague name loses', () => {
@@ -77,4 +78,19 @@ test('games: a Steam manifest names the folder; a parent process carries the Win
   assert.equal(games.gameOf(0, 'steam_app_730'), 'Counter-Strike 2');
   assert.equal(games.gameOf(42, ''), 'Night City');
   assert.equal(games.watcher(42, ''), 'Night City');
+});
+
+test('services: the devices watcher runs on the Clock the agent hands it', () => {
+  const clock = createFakeClock();
+  const services = createServices({
+    exec: async () => '',
+    connectBus: async () => { throw new Error('no bus here'); },
+    clock, log: { debug() {}, info() {}, warn() {}, error() {} },
+  });
+  const watch = services.devices(() => {});
+  assert.doesNotThrow(() => watch.start()); // was: timers.setInterval is not a function
+  clock.advance(15000); // three beats: the poll reschedules itself on the same clock
+  assert.equal(clock.pending, 1, 'the next beat is armed on the injected clock');
+  watch.stop();
+  assert.equal(clock.pending, 0);
 });

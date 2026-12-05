@@ -29,6 +29,8 @@ test('main.js: the store carries config/session/ui; the config goes through the 
   assert.match(src, /require\('\.\/core\/config'\)/);
   assert.match(src, /require\('\.\/core\/store'\)/);
   assert.doesNotMatch(src, /require\('\.\/config'\)/);
+  assert.doesNotMatch(src, /require\('\.\/capabilities'\)/);
+  assert.doesNotMatch(src, /createCapabilities/);
   assert.match(src, /onChange: \(cfg\) => store\.update\('config', cfg\)/);
   const legacy = src.split('\n')
     .map((line, i) => `${i + 1}: ${line.trim()}`)

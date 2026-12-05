@@ -8,12 +8,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createSecretStore } = require('../src/main/core/secrets');
 const { createFakeSafeStorage } = require('./fakes/fake-safe-storage');
+const { recordingLog } = require('./fakes/helpers');
 
 function make({ backend } = {}) {
   const safeStorage = createFakeSafeStorage(backend ? { backend } : {});
-  const lines = [];
-  const log = {};
-  for (const level of ['debug', 'info', 'warn', 'error']) log[level] = (m) => lines.push([level, m]);
+  const { log, lines } = recordingLog();
   return { store: createSecretStore({ safeStorage, log }), safeStorage, lines };
 }
 

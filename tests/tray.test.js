@@ -1,23 +1,126 @@
 'use strict';
 
-// The tray's handlers, not its template: every action app/host.js hands the menu is run with the
-// arguments the menu really gives it, over fake services. A handler that throws (the render action
-// once saved a variable that does not exist) or rejects fails here; the template and the binding
-// are pinned by tray-view.test.js and tray-adapter.test.js.
+// The tray, without a desktop: the Electron adapter (the menu rebuilt only when the menu key
+// changes, a click dispatched with the item's arguments and the item itself) and the handlers
+// app/host.js binds to every action of the template. The template itself is a pure projection,
+// pinned separately as a golden (tests/golden/tray-view.test.js).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const { createHost } = require('../src/main/app/host');
 const { createStore } = require('../src/main/core/store');
+const { createTray } = require('../src/main/app/tray');
+const { createHost } = require('../src/main/app/host');
 const { DEFAULTS } = require('../src/main/core/config');
 const { viewTray } = require('../src/main/core/views/tray');
 const { TRAY, LANGS } = require('../src/main/labels');
 const { ASSISTANTS } = require('../src/main/assistants');
+const { availability } = require('../src/main/core/availability');
 const llm = require('../src/main/llm');
 const { createFakeClock } = require('./fakes/fake-clock');
+const { withHermeticHooksEnv } = require('./fakes/helpers');
+
+// ==========================================================================================
+// The adapter (was tests/tray-adapter.test.js)
+// ==========================================================================================
+
+const CAPS = {
+  tier: 1, backend: 'kwin', windows: true, pointer: true,
+  apps: { list: true, close: true }, hotkey: true, screenshot: [],
+  overlay: { place: 'compositor', stacking: 'compositor', focus: 'compositor', input: 'toggle' },
+};
+
+const ADAPTER_DICTS = {
+  tray: TRAY, langs: LANGS,
+  providers: [{ id: 'ollama', label: 'Ollama (local)' }],
+  assistants: [{ id: 'claude', name: 'Claude Code' }],
+  claudeModes: ['default', 'acceptEdits'],
+};
+
+function makeAdapter(over = {}) {
+  const store = createStore({
+    config: { ...DEFAULTS },
+    session: {
+      lang: 'en', autoLang: 'en', langSetting: 'auto', port: 47823, home: '/home/u',
+      assistant: { id: 'claude', name: 'Claude Code' }, hooksInstalled: true,
+      displays: [{ id: 7, width: 1920, height: 1080 }], displayId: 7,
+      chatModel: null, autostart: false, floorGap: 0, platform: 'linux',
+      features: availability(CAPS, 'ready'),
+    },
+    ui: { chatModels: null, chatError: null, cloud: { at: 0, account: null, free: [] }, updateOffered: null },
+  });
+  const built = [];
+  const popped = [];
+  const made = [];
+  class FakeTray {
+    constructor() { this.events = {}; made.push(this); }
+    setToolTip(t) { this.tip = t; }
+    on(e, fn) { this.events[e] = fn; }
+    setContextMenu(m) { built.push(m); }
+    destroy() { this.destroyed = true; }
+  }
+  const Menu = { buildFromTemplate: (items) => ({ items, popup: (o) => popped.push(o) }) };
+  const calls = [];
+  const actions = new Proxy({}, {
+    get: (_, name) => (args, item) => calls.push([name, args, item]),
+  });
+  const tray = createTray({
+    Tray: FakeTray, Menu, icon: {}, store, dicts: ADAPTER_DICTS, actions,
+    clock: createFakeClock(), ...over,
+  });
+  return { tray, store, built, popped, calls, fakeTray: made[0] };
+}
+
+const itemOf = (menu, label) => menu.items.find((i) => i.label === label);
+
+test('the menu is built once, and again only when the key changes', () => {
+  const m = makeAdapter();
+  assert.equal(m.built.length, 1);
+  m.store.update('config', { memories: ['cats'], volume: 0.9 }); // the menu shows neither
+  assert.equal(m.built.length, 1);
+  m.store.update('config', { scale: 0.8 });
+  assert.equal(m.built.length, 2);
+  m.store.update('ui', { chatModels: ['llama3.2'] });
+  assert.equal(m.built.length, 3);
+  m.tray.close();
+});
+
+test('a click dispatches the action with its arguments and the item; a checkbox its new state', () => {
+  const m = makeAdapter();
+  const menu = m.built.at(-1);
+  itemOf(menu, TRAY.en.teleport).click({});
+  assert.deepEqual(m.calls.at(-1), ['command', { name: 'teleport' }, {}]);
+  const sound = itemOf(menu, TRAY.en.sound).submenu;
+  sound.find((i) => i.label === TRAY.en.mute).click({ checked: true });
+  assert.deepEqual(m.calls.at(-1), ['configChecked', { key: 'muted' }, { checked: true }]);
+  const size = itemOf(menu, TRAY.en.size).submenu.find((i) => i.checked === false);
+  size.click({});
+  assert.deepEqual(m.calls.at(-1)[0], 'config');
+  assert.ok(m.calls.at(-1)[1].patch.scale);
+});
+
+test('the tray click is her status; popup goes to the window it was given', () => {
+  const m = makeAdapter();
+  m.fakeTray.events.click();
+  assert.deepEqual(m.calls.at(-1), ['command', { name: 'status' }, undefined]);
+  const window = {};
+  m.tray.popup(window);
+  assert.deepEqual(m.popped.at(-1), { window });
+});
+
+test('a forced rebuild says the menu again without a state change', () => {
+  const m = makeAdapter();
+  m.tray.rebuild();
+  assert.equal(m.built.length, 2);
+});
+
+test('an action with no handler is refused at build time', () => {
+  assert.throws(() => makeAdapter({ actions: { command: () => {} } }), /no handler for action/);
+});
+
+// ==========================================================================================
+// The handlers (was tests/tray-actions.test.js)
+// ==========================================================================================
 
 // the whole action vocabulary, as tray-view.test.js pins it against the template
 const ACTIONS = [
@@ -26,7 +129,7 @@ const ACTIONS = [
   'render', 'autostart', 'hooks', 'cancelReminder', 'quit',
 ];
 
-const DICTS = {
+const HOST_DICTS = {
   tray: TRAY,
   langs: LANGS,
   providers: Object.entries(llm.PROVIDERS).map(([id, p]) => ({ id, label: p.label })),
@@ -39,21 +142,7 @@ const FEATURES = {
   mediaKeys: true, autostart: false, ollamaInstall: false, ollamaLaunch: true,
 };
 
-// The assistants' hook status is read from disk on every session refresh: an empty profile of the
-// test's own, never the machine's ~/.claude, ~/.codex or ~/.gemini.
-function hermetic(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-tray-'));
-  const keys = ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'AGY_CONFIG_DIR'];
-  const prev = keys.map((k) => process.env[k]);
-  for (const k of keys) process.env[k] = dir;
-  t.after(() => {
-    keys.forEach((k, i) => { if (prev[i] === undefined) delete process.env[k]; else process.env[k] = prev[i]; });
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
-  return dir;
-}
-
-function make(dir, over = {}) {
+function makeHost(dir, over = {}) {
   let cfg = { ...DEFAULTS, assistant: 'claude', ...over };
   const saved = [];
   const calls = { relaunch: 0, quit: 0, exit: 0, demo: 0, loginItems: [], opened: [], made: [], settings: [], feature: [] };
@@ -150,7 +239,7 @@ const actionsIn = (items) => items.flatMap((i) => [...(i.action ? [i.action] : [
 const displaySubmenu = (m) => m.tray.menu().items.find((i) => i.label === TRAY.en.display).submenu;
 
 test('the table: every tray action is clicked with its real arguments, none throws', async (t) => {
-  const dir = hermetic(t);
+  const dir = withHermeticHooksEnv(t, { prefix: 'capri-tray-' });
   const covered = new Set();
   // two menu states reach every action between them: Ollama with its cloud rows and a reminder,
   // and Claude Code as the provider (its folder row)
@@ -159,8 +248,8 @@ test('the table: every tray action is clicked with its real arguments, none thro
     { provider: 'claude' },
   ];
   for (const over of states) {
-    const m = make(dir, over);
-    for (const a of actionsIn(viewTray(m.store.get(), DICTS, 0))) covered.add(a);
+    const m = makeHost(dir, over);
+    for (const a of actionsIn(viewTray(m.store.get(), HOST_DICTS, 0))) covered.add(a);
     const items = interactive(m.tray.menu());
     assert.ok(items.length > 0, 'the menu has interactive items');
     for (const item of items) {
@@ -176,7 +265,7 @@ test('the table: every tray action is clicked with its real arguments, none thro
 });
 
 test('render: the picked mode is saved by value; the restart goes through quit, not exit', async (t) => {
-  const m = make(hermetic(t)); // the running mode is 'auto'
+  const m = makeHost(withHermeticHooksEnv(t, { prefix: 'capri-tray-' })); // the running mode is 'auto'
   await displaySubmenu(m).find((i) => i.label === TRAY.en.displayGl).click({});
   assert.deepEqual(m.saved.at(-1), { render: 'gl' }); // was: ReferenceError — render is not defined
   assert.equal(m.config().render, 'gl');
@@ -187,7 +276,7 @@ test('render: the picked mode is saved by value; the restart goes through quit, 
 });
 
 test('render: the mode already running changes nothing and does not restart', async (t) => {
-  const m = make(hermetic(t));
+  const m = makeHost(withHermeticHooksEnv(t, { prefix: 'capri-tray-' }));
   await displaySubmenu(m).find((i) => i.label === TRAY.en.displayAuto).click({});
   assert.deepEqual(m.saved, []);
   assert.equal(m.calls.relaunch, 0);
@@ -197,7 +286,7 @@ test('render: the mode already running changes nothing and does not restart', as
 });
 
 test('about: the session is the store\'s environment fact; no display server is null', (t) => {
-  const m = make(hermetic(t));
+  const m = makeHost(withHermeticHooksEnv(t, { prefix: 'capri-tray-' }));
   assert.equal(m.host.settingsFacts().about.session, 'x11');
   m.store.update('session', { env: { server: 'none' } });
   assert.equal(m.host.settingsFacts().about.session, null);

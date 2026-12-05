@@ -247,3 +247,14 @@ test('every interactive item names a wired action; the whole vocabulary is reach
   assert.ok(used.every((a) => ACTIONS.has(a)), `unknown action: ${used.filter((a) => !ACTIONS.has(a))}`);
   assert.deepEqual(used.sort(), [...ACTIONS].sort());
 });
+
+test('initiative: an unknown value in the config reads as normal', () => {
+  const t = TRAY.en;
+  for (const initiative of ['loud', undefined]) {
+    const menu = sub(view({ config: { initiative } }), t.initiative);
+    assert.deepEqual(checkedOf(menu), [t.initiativeNormal], String(initiative));
+    assert.deepEqual(menu.map((i) => i.args.patch), [
+      { initiative: 'quiet' }, { initiative: 'normal' }, { initiative: 'active' },
+    ]);
+  }
+});

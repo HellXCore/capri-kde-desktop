@@ -1,63 +1,16 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('node:path');
 const { EventEmitter } = require('node:events');
-const { pathToFileURL } = require('node:url');
 const { watchPower, RECHECK_MS } = require('../src/main/power');
+const { createFakeClock } = require('./fakes/fake-clock');
+const { flush, importRenderer, fakeScreen } = require('./fakes/helpers');
 
 // Her pause while your screen is locked or the computer asleep (CAPRI-07): main's power.js, the
 // renderer's pause.js and what stops and starts with it. These tests only feed stand-in
 // events and stand-in timers. On Linux the lock events come from the session bus (main.js:
 // org.freedesktop.ScreenSaver ActiveChanged), and `isLocked` stands for the GetActive call it
 // makes: async, and unanswered when the bus is gone. Not a check that a real lock sends them.
-
-const url = (file) => pathToFileURL(path.resolve(__dirname, '../src/renderer/js', file)).href;
-const load = async (file) => {
-  globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // util.js reads it on import
-  return import(url(file));
-};
-
-// timers on a clock moved by hand
-function fakeTimers(start = 0) {
-  let now = start;
-  let id = 0;
-  const intervals = new Map();
-  const timeouts = new Map();
-  const t = {
-    now: () => now,
-    setInterval: (fn, ms) => {
-      intervals.set(++id, { fn, ms, at: now + ms });
-      return id;
-    },
-    clearInterval: (key) => intervals.delete(key),
-    setTimeout: (fn, ms = 0) => {
-      timeouts.set(++id, { fn, at: now + ms });
-      return id;
-    },
-    clearTimeout: (key) => timeouts.delete(key),
-    get intervals() {
-      return intervals.size;
-    },
-    get timeouts() {
-      return timeouts.size;
-    },
-    advance(ms) {
-      const end = now + ms;
-      for (;;) {
-        const due = [...intervals.entries(), ...timeouts.entries()].filter(([, x]) => x.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
-        if (!due) break;
-        const [key, x] = due;
-        now = x.at;
-        if (intervals.has(key)) x.at += x.ms;
-        else timeouts.delete(key);
-        x.fn();
-      }
-      now = end;
-    },
-  };
-  return t;
-}
 
 // Electron's powerMonitor, stood in for: its events only. `locked` is what the screensaver
 // answers over D-Bus (main.js's isLocked probe); `asked` counts the calls, so a test can say
@@ -72,15 +25,14 @@ function fakePower(locked = false) {
   };
   return power;
 }
-// the probe answers on the bus: its .then runs after the call that started it
-const flush = () => new Promise((resolve) => setImmediate(resolve));
+
 const EVENTS = ['suspend', 'resume', 'lock-screen', 'unlock-screen'];
 
 // ---------- main: power.js ----------
 
 test('power: several lock/unlock and sleep/wake cycles, one change each way, listeners never pile up', () => {
   const power = fakePower();
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   const changes = [];
   const watch = watchPower({ power, isLocked: power.isLocked, onChange: (s) => changes.push(s.away), later: { every: timers.setInterval, stop: timers.clearInterval }, log() {} });
   for (const e of EVENTS) assert.equal(power.listenerCount(e), 1, e);
@@ -105,7 +57,7 @@ test('power: several lock/unlock and sleep/wake cycles, one change each way, lis
 test('power: woken with the screen still locked, she stays paused until it is unlocked', async () => {
   const power = fakePower(); // not locked when Capri starts
   const changes = [];
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   const watch = watchPower({ power, isLocked: power.isLocked, onChange: (s) => changes.push(s), later: { every: timers.setInterval, stop: timers.clearInterval }, log() {} });
   power.locked = true;
   power.emit('lock-screen');
@@ -123,7 +75,7 @@ test('power: woken with the screen still locked, she stays paused until it is un
 
 test('power: an unlock signal that never comes is caught by the recheck, one timer only while locked', async () => {
   const power = fakePower();
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   const changes = [];
   const watch = watchPower({ power, isLocked: power.isLocked, onChange: (s) => changes.push(s.away), later: { every: timers.setInterval, stop: timers.clearInterval }, log() {} });
   power.locked = true;
@@ -153,7 +105,7 @@ test('power: an unlock signal that never comes is caught by the recheck, one tim
 
 test('power: with no screensaver probe (no session bus) nothing is polled; the events still pause her', () => {
   const power = fakePower(true); // whatever it says, it isn't asked
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   const changes = [];
   const watch = watchPower({ power, onChange: (s) => changes.push(s.away), later: { every: timers.setInterval, stop: timers.clearInterval }, log() {} });
   assert.equal(watch.away, false, 'not paused at start on the probe alone');
@@ -169,7 +121,7 @@ test('power: with no screensaver probe (no session bus) nothing is polled; the e
 
 test('power: started behind the lock screen, paused from the start; --dev test pause holds until lifted', async () => {
   const power = fakePower(true);
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   const watch = watchPower({ power, isLocked: power.isLocked, later: { every: timers.setInterval, stop: timers.clearInterval }, log() {} });
   await flush(); // the probe answers on the bus, not at once
   assert.equal(watch.away, true);
@@ -191,7 +143,7 @@ test('power: started behind the lock screen, paused from the start; --dev test p
 
 test('power: the screensaver is asked only while she thinks the screen is locked', async () => {
   const power = fakePower();
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   const watch = watchPower({ power, isLocked: power.isLocked, later: { every: timers.setInterval, stop: timers.clearInterval }, log() {} });
   await flush();
   assert.equal(power.asked, 1, 'once at start');
@@ -213,7 +165,7 @@ test('power: the screensaver is asked only while she thinks the screen is locked
 
 test('power: a probe that cannot reach the screensaver is not an unlock', async () => {
   const power = fakePower(true);
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   const watch = watchPower({
     power, isLocked: async () => { throw new Error('the bus is gone'); },
     later: { every: timers.setInterval, stop: timers.clearInterval }, log() {},
@@ -230,7 +182,7 @@ test('power: a probe that cannot reach the screensaver is not an unlock', async 
 
 test('power: stopped before the screensaver answered, nothing changes after', async () => {
   const power = fakePower(true);
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   const changes = [];
   const watch = watchPower({ power, isLocked: power.isLocked, onChange: (s) => changes.push(s.away), later: { every: timers.setInterval, stop: timers.clearInterval }, log() {} });
   watch.stop();
@@ -242,8 +194,8 @@ test('power: stopped before the screensaver answered, nothing changes after', as
 // ---------- renderer: pause.js ----------
 
 test('pause: every() keeps one timer, cleared while paused and set again once back, over many cycles', async () => {
-  const { Pause } = await load('pause.js');
-  const timers = fakeTimers();
+  const { Pause } = await importRenderer('pause.js');
+  const timers = createFakeClock();
   const pause = new Pause({ now: timers.now, timers });
   let ticks = 0;
   const a = pause.every(() => ticks++, 1000);
@@ -271,8 +223,8 @@ test('pause: every() keeps one timer, cleared while paused and set again once ba
 });
 
 test('pause: each part hears of it once per change, with the time paused', async () => {
-  const { Pause } = await load('pause.js');
-  const timers = fakeTimers(1000);
+  const { Pause } = await importRenderer('pause.js');
+  const timers = createFakeClock(1000);
   const pause = new Pause({ now: timers.now, timers });
   const heard = [];
   const off = pause.on({ pause: () => heard.push('pause'), resume: (gap) => heard.push(gap) });
@@ -288,7 +240,7 @@ test('pause: each part hears of it once per change, with the time paused', async
 });
 
 test('pause: what is kept for later goes by Panel priorities, the newer one on a tie (a prompt put out by a prompt only)', async () => {
-  const { keepFor } = await load('pause.js');
+  const { keepFor } = await importRenderer('pause.js');
   const P = { info: 1, idle: 1, work: 2, done: 3, error: 3, report: 3, chat: 3, alert: 4, remind: 4 };
   const done1 = { kind: 'done', line: 'one' };
   const done2 = { kind: 'done', line: 'two' };
@@ -323,7 +275,7 @@ test('panel: a reminder kept while paused and put out by a prompt is told it was
 
 test('power: a resume that never comes is made up for by the unlock (you are at it: it is awake)', () => {
   const power = fakePower();
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   const watch = watchPower({ power, isLocked: power.isLocked, later: { every: timers.setInterval, stop: timers.clearInterval }, log() {} });
   power.locked = true;
   power.emit('lock-screen');
@@ -364,7 +316,7 @@ function fakeElement() {
 }
 
 async function makePanel(t) {
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   t.mock.method(globalThis, 'setTimeout', timers.setTimeout);
   t.mock.method(globalThis, 'clearTimeout', timers.clearTimeout);
   t.mock.method(globalThis, 'setInterval', timers.setInterval);
@@ -373,7 +325,7 @@ async function makePanel(t) {
   globalThis.innerWidth = 1600;
   globalThis.innerHeight = 900;
   globalThis.document ??= { createElement: () => fakeElement(), documentElement: { lang: 'en', dataset: {} } };
-  const { Panel } = await load('panel.js');
+  const { Panel } = await importRenderer('panel.js');
   const panel = new Panel({ panel: fakeElement(), ticker: fakeElement(), labels: { state: {}, report: { title: '' } } });
   return { panel, timers };
 }
@@ -426,9 +378,9 @@ test('panel: the line decoding in when she pauses is finished at once, no decode
 // ---------- renderer: her optional lines ----------
 
 test('initiative: nothing optional while paused, and no burst of them after; an idle line waits its turn', async () => {
-  const { Initiative, occupied } = await load('initiative.js');
-  const { Pause } = await load('pause.js');
-  const timers = fakeTimers(10 * 60 * 1000);
+  const { Initiative, occupied } = await importRenderer('initiative.js');
+  const { Pause } = await importRenderer('pause.js');
+  const timers = createFakeClock(10 * 60 * 1000);
   const pause = new Pause({ now: timers.now, timers });
   const panel = { visible: false, current: null, paused: false };
   const initiative = new Initiative({ level: 'active', now: timers.now, rng: () => 0, busy: () => occupied({ panel }) });
@@ -460,33 +412,9 @@ test('initiative: nothing optional while paused, and no burst of them after; an 
 
 // ---------- renderer: her loops ----------
 
-// a 60 Hz screen: requestAnimationFrame on fake timers
-function fakeScreen(t, timers) {
-  let id = 0;
-  const frames = new Map();
-  t.mock.method(globalThis, 'setTimeout', timers.setTimeout);
-  t.mock.method(globalThis, 'clearTimeout', timers.clearTimeout);
-  t.mock.method(performance, 'now', timers.now);
-  globalThis.requestAnimationFrame = (fn) => {
-    frames.set(++id, fn);
-    return id;
-  };
-  globalThis.cancelAnimationFrame = (key) => frames.delete(key);
-  return {
-    get pending() {
-      return frames.size + timers.timeouts;
-    },
-    refresh() {
-      const due = [...frames.values()];
-      frames.clear();
-      for (const fn of due) fn(timers.now());
-    },
-  };
-}
-
 test('capri: the loop stops while paused and comes back as one loop, over many cycles', async (t) => {
-  const { Capri } = await load('capri.js');
-  const timers = fakeTimers(1000);
+  const { Capri } = await importRenderer('capri.js');
+  const timers = createFakeClock(1000);
   const screen = fakeScreen(t, timers);
   const capri = Object.create(Capri.prototype);
   let drawn = 0;
@@ -518,7 +446,7 @@ test('capri: the loop stops while paused and comes back as one loop, over many c
 });
 
 test('capri: back after a long pause, her clocks go on from where they were; one set meanwhile stays', async () => {
-  const { Capri } = await load('capri.js');
+  const { Capri } = await importRenderer('capri.js');
   const capri = Object.create(Capri.prototype);
   const flight = { last: 5000, freezeUntil: 0, v: { x: 300, y: 0 } };
   Object.assign(capri, {
@@ -542,8 +470,8 @@ test('capri: back after a long pause, her clocks go on from where they were; one
 });
 
 test('fx: paused effects wait, then go on as one loop; one added meanwhile is not pushed on', async (t) => {
-  const { FxLayer } = await load('fx.js');
-  const timers = fakeTimers(1000);
+  const { FxLayer } = await importRenderer('fx.js');
+  const timers = createFakeClock(1000);
   const screen = fakeScreen(t, timers);
   const fx = Object.create(FxLayer.prototype);
   Object.assign(fx, { items: [], running: false, last: 0, nextFrame: null, paused: false });
@@ -566,11 +494,11 @@ test('fx: paused effects wait, then go on as one loop; one added meanwhile is no
 // ---------- renderer: her reminders ----------
 
 test('reminders: due while paused, brought up once you are back (the earliest first, one at a time)', async (t) => {
-  const timers = fakeTimers();
+  const timers = createFakeClock();
   t.mock.method(globalThis, 'setInterval', timers.setInterval);
   t.mock.method(Date, 'now', () => 1_000_000 + timers.now());
-  const { Reminders } = await load('reminders.js');
-  const { pause } = await load('pause.js');
+  const { Reminders } = await importRenderer('reminders.js');
+  const { pause } = await importRenderer('pause.js');
   const saved = [];
   const reminders = new Reminders({ host: { setConfig: (p) => saved.push(p) }, list: [] });
   const due = [];

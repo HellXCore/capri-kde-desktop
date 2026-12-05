@@ -12,6 +12,7 @@ const { memoryLauncher } = require('./fakes/agent-launcher');
 const { memoryPair } = require('../src/main/platform/agent/transport/memory');
 const { CAPS } = require('./fakes/agent-fake');
 const { ENV, DISPLAY } = require('./fakes/agent-messages');
+const { recordingLog } = require('./fakes/helpers');
 
 const flush = () => new Promise((r) => setImmediate(r));
 const back = async (clock, ms = 250) => { clock.advance(ms); await flush(); await flush(); };
@@ -19,9 +20,7 @@ const back = async (clock, ms = 250) => { clock.advance(ms); await flush(); awai
 function make({ caps = CAPS, ...opts } = {}) {
   const clock = createFakeClock();
   const launcher = memoryLauncher({ caps, beatMs: 0 });
-  const lines = [];
-  const log = {};
-  for (const level of ['debug', 'info', 'warn', 'error']) log[level] = (m) => lines.push([level, m]);
+  const { log, lines } = recordingLog();
   const shell = createAgentShell({ launcher, entry: 'memory', env: ENV, expected: CAPS, clock, log, ...opts });
   return { shell, clock, launcher, lines, control: (t, p) => launcher.made.at(-1).control(t, p) };
 }
@@ -253,4 +252,28 @@ test('health says starting until the agent itself says ready; requests are refus
   await shell.stop();
   await assert.rejects(started, { code: 'stopped' });
   assert.equal(clock.pending, 0);
+});
+
+test('cursor(): null before any pointer, then the last global DIP point', async () => {
+  const m = make();
+  assert.equal(m.shell.cursor(), null);
+  await m.shell.start();
+  m.control('fake.pointer', { x: 12, y: 34 });
+  await flush();
+  assert.deepEqual(m.shell.cursor(), { x: 12, y: 34 });
+  await m.shell.stop();
+});
+
+test('refresh(): re-publishes the last frame at the same revision; nothing before the first frame', async () => {
+  const m = make();
+  const seen = [];
+  m.shell.observe.frames.subscribe((f) => seen.push(f.rev));
+  m.shell.refresh();
+  assert.deepEqual(seen, []);
+  await m.shell.start();
+  m.control('fake.frame', { rev: 7, fg: 0, dock: false, front: { ai: [], game: null }, wins: [], self: null });
+  await flush();
+  m.shell.refresh();
+  assert.deepEqual(seen, [7, 7]);
+  await m.shell.stop();
 });

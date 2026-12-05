@@ -19,10 +19,10 @@ const { createPowerWatch } = require('../src/main/app/power');
 const { createFakeBus } = require('./fakes/fake-bus');
 const { createFakeClock } = require('./fakes/fake-clock');
 const { createFakeShell } = require('./fakes/fake-shell');
+const { silentLog } = require('./fakes/helpers'); 
 
 const FDO = 'org.freedesktop.ScreenSaver';
 const GNOME = 'org.gnome.ScreenSaver';
-const silent = { debug() {}, info() {}, warn() {}, error() {} };
 const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r)); };
 
 function busWith({ name = FDO, owner = ':1.50', active = false } = {}) {
@@ -129,7 +129,7 @@ test('screensaver: no bus yet is a retry, not a latch; the state arrives when it
   const facts = [];
   const runner = createScreensaver({
     connect: async () => { if (!bus) throw new Error('no session bus to connect to'); return bus; },
-    clock, log: silent, onLock: (l) => facts.push(l),
+    clock, log: silentLog, onLock: (l) => facts.push(l),
   });
   await settle();
   assert.deepEqual(facts, []);
@@ -148,14 +148,14 @@ test('screensaver: no bus yet is a retry, not a latch; the state arrives when it
 test('agent: the lock fact crosses the wire; an agent restart reads the state again', async () => {
   const clock = createFakeClock();
   let currentBus = busWith({ active: false });
-  const services = createServices({ exec: async () => '', connectBus: async () => currentBus, clock, log: silent });
+  const services = createServices({ exec: async () => '', connectBus: async () => currentBus, clock, log: silentLog });
   const env = { server: 'wayland', desktop: 'other', plasma: null, ozone: null, kwinUnits: 'system' };
   const hello = () => encode({ kind: 'cmd', type: 'hello', payload: { env, displays: [], overlay: { pid: 4242, title: 'capri-overlay', xid: null } } });
   const run = async () => {
     const [host, far] = memoryPair();
     const seen = [];
     host.onMessage((m) => seen.push(m));
-    const agent = startAgent({ transport: far, clock, log: silent, services, onExit: () => {} });
+    const agent = startAgent({ transport: far, clock, log: silentLog, services, onExit: () => {} });
     host.send(hello());
     await settle();
     return { host, seen, agent };

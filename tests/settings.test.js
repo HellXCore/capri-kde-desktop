@@ -6,8 +6,8 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { settingsView, SECTIONS } = require('../src/main/settings-view');
 const { createSettingsWindow } = require('../src/main/settings-window');
-const { TRAY, SETTINGS, LANGS } = require('../src/main/labels');
 const { DEFAULTS } = require('../src/main/core/config');
+const { TRAY, SETTINGS, LANGS } = require('../src/main/labels');
 
 const facts = (extra = {}) => ({
   cfg: { ...DEFAULTS },
@@ -24,7 +24,86 @@ const facts = (extra = {}) => ({
   about: { version: '0.1.0', platform: 'linux', arch: 'x64', electron: '44.9.3', session: 'wayland' },
    ...extra,
 });
+
+const goldenFacts = () => ({
+  cfg: { ...DEFAULTS, apiKeys: { openai: 'sk-never-leaves-main' } },
+  lang: 'en', langSetting: 'auto', autoLang: 'en',
+  assistant: { id: 'claude', name: 'Claude Code' },
+  hooksInstalled: true,
+  assistants: [{ id: 'claude', name: 'Claude Code' }, { id: 'codex', name: 'Codex' }, { id: 'agy', name: 'Antigravity' }],
+  provider: 'Ollama (local)',
+  providers: [{ id: 'ollama', label: 'Ollama (local)', keyed: false }],
+  model: 'llama3.2', models: ['llama3.2'],
+  keys: {}, envKeys: {},
+  features: { windowTracking: false, appList: false, appClose: false, appLaunch: true, mediaKeys: true, autostart: false, ollamaInstall: false, ollamaLaunch: true },
+  autostart: false,
+  screen: { index: 0, count: 1, width: 1920, height: 1080 },
+  screens: [{ id: 7, width: 1920, height: 1080 }],
+  renderNow: 'auto',
+  about: { version: '0.4.3', platform: 'linux', arch: 'x64', electron: '44.9.3', session: 'wayland' },
+});
+
+const gt = TRAY.en;
+const gs = SETTINGS.en;
+const autoLabel = gt.auto(gt.langNames.en);
+
 const row = (view, section, id) => view.sections.find((s) => s.id === section).rows.find((r) => r.id === id);
+const select = (key, value, options, extra = {}) => ({ type: 'select', key, value, options, ...extra });
+const toggle = (key, value, extra = {}) => ({ type: 'toggle', key, value, ...extra });
+const off = (reason) => ({ disabled: true, reason });
+
+const GOLDEN_VIEW = {
+  lang: 'en',
+  title: gs.title, nav: gs.nav, close: gs.close, openMenu: gs.openMenu,
+  text: Object.fromEntries([
+    'saved', 'saveFailed', 'invalid', 'moving', 'asks', 'keyPlaceholder', 'keySave', 'keySaved', 'keyEmpty', 'keyFormat',
+    'keyRejected', 'keyEnv', 'urlSave', 'urlInvalid', 'reset', 'resetTitle', 'resetWhat', 'resetKeeps', 'resetConfirm',
+    'cancel', 'resetDone', 'menuNote',
+    ...Object.keys(gs).filter((k) => k.startsWith('upd')),
+  ].map((k) => [k, gs[k]])),
+  sections: [
+    { id: 'general', title: gs.general, fromMenu: true, rows: [
+      { id: 'lang', label: gt.lang, value: autoLabel, control: select('lang', 'auto', [
+        { value: 'auto', label: autoLabel }, { value: 'fr', label: TRAY.fr.name }, { value: 'en', label: TRAY.en.name },
+        { value: 'es', label: TRAY.es.name }, { value: 'pt', label: TRAY.pt.name }, { value: 'ru', label: TRAY.ru.name }]) },
+      { id: 'autostart', label: gt.startup, value: gt.unavailable, control: toggle('autostart', false, off(gt.unavailable)) },
+      { id: 'scale', label: gt.size, value: gt.medium, control: select('scale', 0.6, [
+        { value: 0.45, label: gt.small }, { value: 0.6, label: gt.medium }, { value: 0.8, label: gt.large }]) },
+      { id: 'muted', label: gt.mute, value: gs.off, control: toggle('muted', false) },
+      { id: 'volume', label: gs.volume, value: '70 %', control: { type: 'range', key: 'volume', value: 70, min: 0, max: 100, step: 5 } },
+      { id: 'screen', label: gt.screen, value: '1 / 1 — 1920×1080', control: select('displayId', 7, [{ value: 7, label: '1 — 1920×1080' }], off(gs.oneScreen)) },
+      { id: 'follow', label: gt.follow, value: gs.on, control: toggle('follow', true) },
+      { id: 'render', label: gt.display, value: gt.displayAuto, control: select('render', 'auto', [
+        { value: 'auto', label: gt.displayAuto }, { value: 'gl', label: gt.displayGl }, { value: 'software', label: gt.displaySoftware }], { note: gs.restartNote }) },
+    ] },
+    { id: 'behavior', title: gs.behavior, fromMenu: false, rows: [
+      { id: 'motion', label: gt.motion, value: gt.motionAuto, control: select('motion', 'auto', [
+        { value: 'auto', label: gt.motionAuto }, { value: 'full', label: gt.motionFull }, { value: 'reduced', label: gt.motionReduced }]) },
+      { id: 'rest', label: gt.rest, value: gt.restCorner, control: select('rest', 'corner', [
+        { value: 'corner', label: gt.restCorner }, { value: 'taskbar', label: gt.restTaskbar }]) },
+      { id: 'initiative', label: gt.initiative, value: gt.initiativeNormal, control: select('initiative', 'normal', [
+        { value: 'quiet', label: gt.initiativeQuiet }, { value: 'normal', label: gt.initiativeNormal }, { value: 'active', label: gt.initiativeActive }], { note: gs.initiativeNote }) },
+      { id: 'wander', label: gt.wander, value: gs.on, control: toggle('wander', true) },
+      { id: 'possess', label: gt.possess, value: gt.unavailable, control: toggle('possess', false, off(gt.unavailable)) },
+      { id: 'jealous', label: gt.jealous, value: gs.on, control: toggle('jealous', true) },
+      { id: 'pcReact', label: gt.pcReact, value: gs.on, control: toggle('pcReact', true) },
+      { id: 'watchScreen', label: gt.lookAuto, value: gs.off, control: toggle('watchScreen', false, { note: gs.watchAsks }) },
+    ] },
+    { id: 'ai', title: gs.ai, fromMenu: false, rows: [
+      { id: 'assistant', label: gt.watch, value: 'Claude Code', control: select('assistant', 'claude', [
+        { value: 'claude', label: 'Claude Code' }, { value: 'codex', label: 'Codex' }, { value: 'agy', label: 'Antigravity' }, { value: 'none', label: gt.watchNone }]) },
+      { id: 'hooks', label: `${gs.hooks} Claude Code`, value: gs.on },
+      { id: 'provider', label: gs.provider, value: 'Ollama (local)', control: select('provider', 'ollama', [{ value: 'ollama', label: 'Ollama (local)' }]) },
+      { id: 'model', label: gs.model, value: 'llama3.2', control: select('chatModel', 'llama3.2', [{ value: 'llama3.2', label: 'llama3.2' }]) },
+    ] },
+    { id: 'about', title: gs.about, fromMenu: false, rows: [
+      { id: 'version', label: gs.version, value: '0.4.3' },
+      { id: 'system', label: gs.system, value: 'Linux · x64 · wayland' },
+      { id: 'electron', label: gs.electron, value: '44.9.3' },
+      { id: 'license', label: gs.license, value: 'PolyForm Noncommercial 1.0.0' },
+    ] },
+  ],
+};
 
 test('the four sections, in order, each with rows; the note on her menu at the top of General', () => {
   const view = settingsView(facts());
@@ -243,4 +322,16 @@ test('update while the page is already gone (closing, quitting): nothing sent, n
   assert.doesNotThrow(() => settings.update());
   assert.equal(settings.isOpen(), false);
   assert.equal(settings.owns(win.webContents), false);
+});
+
+test('settingsView: the default config, whole view (golden)', () => {
+  assert.deepEqual(settingsView(goldenFacts()), GOLDEN_VIEW);
+});
+
+test('settingsView: no secret in the view, and it crosses IPC as it is', () => {
+  const view = settingsView(goldenFacts());
+  const json = JSON.stringify(view);
+  assert.equal(json.includes('sk-never-leaves-main'), false);
+  assert.equal(json.includes('apiKeys'), false);
+  assert.deepEqual(structuredClone(view), view);
 });

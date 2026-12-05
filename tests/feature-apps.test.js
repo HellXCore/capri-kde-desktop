@@ -75,3 +75,39 @@ test('apps: files search, open and screenshot go through the files service', asy
   assert.deepEqual(await m.feature.screenshot(), { path: '/s.png' });
   assert.deepEqual(m.calls.files.at(-1), ['shot']);
 });
+
+// ---------- the apps module over the port ----------
+
+const APPS = [
+  { name: 'org.mozilla.firefox', process: 'org.mozilla.firefox', label: 'Firefox', ids: [100] },
+  { name: 'org.kde.konsole', process: 'org.kde.konsole', label: 'Konsole', ids: [101] },
+];
+
+function shellWith(list) {
+  const f = createFakeShell();
+  f.shell.os.windows = async () => list; // FakeShell resolves [] by default
+  return f;
+}
+
+test('apps module: list is the shell os.windows answer untouched; no shell is []', async () => {
+  const f = shellWith(APPS);
+  assert.deepEqual(await appsModule.list({ shell: f.shell }), APPS);
+  assert.deepEqual(await appsModule.list({}), []);
+});
+
+test('apps module: find — an exact label wins over a prefix; unknown is null', async () => {
+  const f = shellWith(APPS);
+  assert.equal((await appsModule.find('Firefox', { shell: f.shell })).process, 'org.mozilla.firefox');
+  assert.equal((await appsModule.find('konsole', { shell: f.shell })).process, 'org.kde.konsole');
+  assert.equal(await appsModule.find('nope', { shell: f.shell }), null);
+});
+
+test('apps module: close goes through control.closeApps with the force flag', async () => {
+  const f = createFakeShell();
+  await f.shell.start();
+  assert.deepEqual(await appsModule.close('org.mozilla.firefox', { force: true, shell: f.shell }), { running: false });
+  const call = f.journal.find((c) => c.op === 'control.closeApps');
+  assert.deepEqual(call.args, [['org.mozilla.firefox'], { force: true }]);
+  assert.deepEqual(await appsModule.close('x', {}), { running: false });
+  await f.shell.stop();
+});

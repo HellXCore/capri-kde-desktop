@@ -132,3 +132,7 @@ test('debt.json is sorted, unique, and shaped {file, rule}', () => {
   assert.deepEqual([...debt].sort(order), debt);
   assert.equal(new Set(debt.map(key)).size, debt.length);
 });
+
+test('the ratchet: no R1 debt is parked — the environment is read only in core/env.js', () => {
+  assert.deepEqual(readDebt().filter((d) => d.rule === 'R1'), []);
+});

@@ -20,13 +20,12 @@ const { createMailbox } = require('../src/main/platform/agent/backends/kwin/mail
 const { createFakeBus, KWIN_OWNER } = require('./fakes/fake-bus');
 const { createFakeClock } = require('./fakes/fake-clock');
 const { DISPLAYS } = require('./fakes/x11-fixtures');
-const PARITY = require('./golden/fixtures/kwin-parity.json');
 const { startAgent } = require('../src/main/platform/agent/agent-main');
 const { memoryPair } = require('../src/main/platform/agent/transport/memory');
 const { encode, decode } = require('../src/main/platform/agent/protocol');
+const { silentLog } = require('./fakes/helpers'); 
 
 const ROOT = path.resolve(__dirname, '..');
-const silent = { debug() {}, info() {}, warn() {}, error() {} };
 const flush = () => new Promise((r) => setImmediate(r));
 const KWIN_ENV = { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null, kwinUnits: 'system' };
 const XWAYLAND_ENV = { server: 'xwayland', desktop: 'kde', plasma: 6, ozone: 'x11', kwinUnits: 'system' };
@@ -34,6 +33,13 @@ const XWAYLAND_ENV = { server: 'xwayland', desktop: 'kde', plasma: 6, ozone: 'x1
 const dirs = [];
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-kwin-')); dirs.push(d); return d; };
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
+
+// `self` rides along as KWin sent it whatever
+// the scaling; only the seat rectangles are converted.
+const SELF_RECT = { x: 0, y: 0, w: 1920, h: 1040 };
+const SNAP = { fg: 10, taskbar: false, ai: ['chatgpt'], game: null, usb: [], plug: null, wins: [], self: SELF_RECT };
+const seat = (x, y, w, h) => ({ id: 10, x, y, w, h, max: false });
+const snapWith = (wins) => ({ ...SNAP, wins });
 
 // What the script sends now: protocol v2. The legacy dialect (v1) carries the same picture.
 const PAYLOAD = {
@@ -54,49 +60,59 @@ const V1 = { ...PAYLOAD, v: 1 }; // the legacy dialect, still accepted during th
 // ---------- payload parity: the frozen legacy answers ----------
 
 test('payload: fromPayload equals the frozen legacy answers on the v1 fixtures, both scalings', () => {
+  const outputs2x = [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }];
   const variants = [
-    ['v1-system', { ...V1 }, { xwaylandScale: 'system' }],
-    ['v1-client-2x', { ...V1, outputs: [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }] }, { xwaylandScale: 'client' }],
+    ['v1-system', { ...V1 }, { xwaylandScale: 'system' }, snapWith([seat(100, 80, 800, 600)])],
+    // 'system': KWin scaled the legacy clients itself — the output's scale is not applied again
+    ['v1-system-2x', { ...V1, outputs: outputs2x }, { xwaylandScale: 'system' }, snapWith([seat(100, 80, 800, 600)])],
+    ['v1-client-2x', { ...V1, outputs: outputs2x }, { xwaylandScale: 'client' }, snapWith([seat(200, 160, 1600, 1200)])],
     ['v1-client-mixed', { ...V1, rects: { 10: { x: 100, y: 100, w: 400, h: 400 } },
-       outputs: [{ x: -1920, y: 0, w: 1920, h: 1080, s: 1 }, { x: 0, y: 0, w: 1920, h: 1080, s: 1.25 }] }, { xwaylandScale: 'client' }],
-    ['v1-client-no-outputs', { ...V1, outputs: undefined }, { xwaylandScale: 'client' }],
-    ['v1-malformed', { ...V1, infos: { ...V1.infos, oops: 'x' }, rects: { ...V1.rects, 10: { x: 'a', y: 0, w: 800, h: 600 } } }, {}],
+       outputs: [{ x: -1920, y: 0, w: 1920, h: 1080, s: 1 }, { x: 0, y: 0, w: 1920, h: 1080, s: 1.25 }] },
+     { xwaylandScale: 'client' }, snapWith([seat(125, 125, 500, 500)])],
+    ['v1-client-no-outputs', { ...V1, outputs: undefined }, { xwaylandScale: 'client' }, snapWith([seat(100, 80, 800, 600)])],
+    ['v1-malformed', { ...V1, infos: { ...V1.infos, oops: 'x' }, rects: { ...V1.rects, 10: { x: 'a', y: 0, w: 800, h: 600 } } }, {}, snapWith([])],
   ];
-  for (const [name, p, o] of variants) {
-    assert.deepEqual(payload.fromPayload(p, o), PARITY.fromPayload[name], name);
+  for (const [name, p, o, want] of variants) {
+    assert.deepEqual(payload.fromPayload(p, o), want, name);
   }
   assert.throws(() => payload.fromPayload(null), /unknown payload/);
   assert.throws(() => payload.fromPayload({ v: 3 }), /unknown payload/);
 });
 
 test('payload: v2 is the same picture as v1 — both dialects give one snapshot (golden)', () => {
-  assert.deepEqual(payload.fromPayload(PAYLOAD), PARITY.fromPayload['v1-system']);
+  assert.deepEqual(payload.fromPayload(PAYLOAD), snapWith([seat(100, 80, 800, 600)]));
   assert.deepEqual(payload.fromPayload(V1), payload.fromPayload(PAYLOAD)); // the old dialect still read
   const scaled = { ...PAYLOAD, outputs: [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }] };
-  assert.deepEqual(
-    payload.fromPayload(scaled, { xwaylandScale: 'client' }),
-    PARITY.fromPayload['v1-client-2x'],
-  );
+  assert.deepEqual(payload.fromPayload(scaled, { xwaylandScale: 'client' }), snapWith([seat(200, 160, 1600, 1200)]));
 });
 
 test('payload: applyMove, windowsOf and the parsers equal the frozen legacy answers', () => {
   const snap = payload.fromPayload(PAYLOAD); // v2, what the script sends
   const outputs = [{ x: 0, y: 0, w: 1920, h: 1080, s: 2 }];
-  const mv = { id: 10, x: 50, y: 40, w: 800, h: 600 };
-  assert.deepEqual(payload.applyMove(snap, mv, outputs, 'client'), PARITY.applyMove.client);
+  assert.deepEqual(payload.applyMove(snap, { id: 10, x: 50, y: 40, w: 800, h: 600 }, outputs, 'client'),
+    snapWith([seat(100, 80, 1600, 1200)]));
+  // no change is null — compared after the scaling, not before it
+  assert.equal(payload.applyMove(snap, { id: 10, x: 50, y: 40, w: 400, h: 300 }, outputs, 'client'), null);
   assert.equal(payload.applyMove(snap, { id: 10, x: 100, y: 80, w: 800, h: 600 }, outputs, 'system'), null);
   assert.equal(payload.applyMove(snap, { id: 99, x: 0, y: 0, w: 10, h: 10 }, outputs, 'system'), null);
-  assert.deepEqual(payload.windowsOf(PAYLOAD), PARITY.windowsOf.payload);
+  assert.deepEqual(payload.windowsOf(PAYLOAD), [
+    { id: 10, pid: 5, cls: 'org.kde.konsole', app: 'org.kde.konsole.desktop', types: [], state: [] },
+    { id: 11, pid: 6, cls: '', app: '', types: ['DOCK'], state: [] },
+  ]);
   assert.deepEqual(payload.windowsOf({ infos: { oops: 'x', 11: { pid: 'x', cls: null, types: 'no' } } }),
-    PARITY.windowsOf.garbage);
-  for (const text of ['123,456', '-10,-20,30,40', '', '1,2,3', 'a,b', '1,2,3,4,5', '1234567,1']) {
-    assert.deepEqual(payload.parseCursor(text), PARITY.parseCursor[text], text);
-  }
-  for (const text of ['10,-5,6,800,600', '10,0,0,0,600', 'nope']) {
-    assert.deepEqual(payload.parseMove(text), PARITY.parseMove[text], text);
-  }
-  assert.deepEqual(toXPixels({ x: 100, y: 100, w: 400, h: 300 }, outputs, 'client'),
-    PARITY.toXPixels);
+    [{ id: 11, pid: null, cls: '', app: '', types: [], state: [] }]);
+  const CURSORS = {
+    '123,456': { x: 123, y: 456 },
+    '-10,-20,30,40': { x: -10, y: -20, rel: { x: 30, y: 40 } },
+    '': null, '1,2,3': null, 'a,b': null, '1,2,3,4,5': null, '1234567,1': null,
+  };
+  for (const [text, want] of Object.entries(CURSORS)) assert.deepEqual(payload.parseCursor(text), want, text);
+  const MOVES = {
+    '10,-5,6,800,600': { id: 10, x: -5, y: 6, w: 800, h: 600 },
+    '10,0,0,0,600': null, 'nope': null,
+  };
+  for (const [text, want] of Object.entries(MOVES)) assert.deepEqual(payload.parseMove(text), want, text);
+  assert.deepEqual(toXPixels({ x: 100, y: 100, w: 400, h: 300 }, outputs, 'client'), { x: 200, y: 200, w: 800, h: 600 });
 });
 
 test('parseCursor: the v2 JSON point, with and without rel; garbage is null', () => {
@@ -159,7 +175,7 @@ test('describe: the golden report per server, fitting the wire, a fresh copy eac
 test('mailbox: delivered once, confirmed by the next Poll, expired before delivery is dropped', () => {
   const clock = createFakeClock();
   const lines = [];
-  const box = createMailbox({ clock, log: { ...silent, debug: (m) => lines.push(m) }, ttlMs: 1000 });
+  const box = createMailbox({ clock, log: { ...silentLog, debug: (m) => lines.push(m) }, ttlMs: 1000 });
   box.push({ op: 'focus', on: true });
   assert.deepEqual(box.take(), [{ id: 1, op: 'focus', on: true }]);
   assert.deepEqual(box.take(), []); // the next Poll confirms it: never handed over twice
@@ -175,7 +191,7 @@ test('mailbox: delivered once, confirmed by the next Poll, expired before delive
 
 // ---------- the watch, on the fake bus ----------
 
-function watchHarness({ native = true, owner = KWIN_OWNER, loaded = false, log = silent, ...opts } = {}) {
+function watchHarness({ native = true, owner = KWIN_OWNER, loaded = false, log = silentLog, ...opts } = {}) {
   const clock = createFakeClock();
   const state = { owner };
   const buses = [];
@@ -257,7 +273,7 @@ test('watch: only KWin may call; a restarted KWin is re-resolved by the guard', 
 
 test('watch: a bad update is dropped and logged; the next one still works (scenario 6)', async () => {
   const lines = [];
-  const h = watchHarness({ log: { ...silent, warn: (m) => lines.push(m) } });
+  const h = watchHarness({ log: { ...silentLog, warn: (m) => lines.push(m) } });
   const started = h.watch.start();
   await flush();
   await h.bus.deliver('Update', ['not json']);
@@ -305,7 +321,7 @@ test('watch: no KWin on the bus and no bus at all are different failures', async
   const bus = createFakeBus({});
   bus.close();
   const watch = createKwinWatch({
-    connect: async () => bus, clock, log: silent, native: true, scriptDir: tmp(),
+    connect: async () => bus, clock, log: silentLog, native: true, scriptDir: tmp(),
     onSnapshot() {}, onFailed() {},
   });
   await assert.rejects(watch.start(), (e) => e.code === 'bus-gone');
@@ -351,7 +367,7 @@ test('watch: the first Update arriving while run() is in flight still completes 
   };
   const failures = [];
   const watch = createKwinWatch({
-    connect: async () => bus, clock, log: silent, native: true, scriptDir: tmp(),
+    connect: async () => bus, clock, log: silentLog, native: true, scriptDir: tmp(),
     onSnapshot() {}, onFailed: (e) => failures.push(e),
   });
   const started = watch.start();
@@ -455,7 +471,7 @@ function backendHarness({ env = KWIN_ENV, owner = KWIN_OWNER, displays = [] } = 
   const events = [];
   const backend = createKwinBackend({ connect, scriptDir: tmp(), env: {} });
   const ctx = {
-    env, clock, log: silent, exec: async () => '',
+    env, clock, log: silentLog, exec: async () => '',
     connectBus: connect, displays: () => displays,
     identity: () => ({ pid: 4242, title: 'capri-overlay', xid: 0x4400002 }),
     emit: (t, p) => events.push([t, p]),
@@ -532,7 +548,7 @@ test('backend: on XWayland the zones also reach the exact input shape by XID', a
     shapeFactory: () => ({ set: (...a) => setCalls.push(a), close() {} }),
   });
   await backend.start({
-    env: XWAYLAND_ENV, clock, log: silent, exec: async () => '',
+    env: XWAYLAND_ENV, clock, log: silentLog, exec: async () => '',
     connectBus: async () => bus, displays: () => [],
     identity: () => ({ pid: 4242, title: 'capri-overlay', xid: 0x4400002 }),
     emit() {},
@@ -569,7 +585,7 @@ test('agent: hello selects kwin, ready carries its report, a frame crosses, shut
   const bus = createFakeBus({});
   const exits = [];
   const agent = startAgent({
-    transport: far, clock, log: silent,
+    transport: far, clock, log: silentLog,
     backends: { kwin: () => createKwinBackend({ connect: async () => bus, scriptDir: tmp(), env: {} }) },
     onExit: () => exits.push(1),
   });
@@ -622,7 +638,7 @@ async function unitsFrame({ env, knob }) {
   host.onMessage((raw) => seen.push(raw));
   const bus = createFakeBus({});
   const agent = startAgent({
-    transport: far, clock, log: silent,
+    transport: far, clock, log: silentLog,
     backends: { kwin: () => createKwinBackend({ connect: async () => bus, scriptDir: tmp() }) },
     onExit: () => {},
   });
@@ -804,7 +820,7 @@ test('watch: no answer in time is null; before the script is up it is null at on
 
 test('watch: a bad report is dropped and logged; a lost session answers null', async () => {
   const lines = [];
-  const h = watchHarness({ log: { ...silent, warn: (m) => lines.push(m) } });
+  const h = watchHarness({ log: { ...silentLog, warn: (m) => lines.push(m) } });
   const s = await ready(h);
   const asked = h.watch.workArea();
   await h.bus.deliver('WorkArea', ['not json']);
@@ -867,7 +883,7 @@ test('agent: observe.workArea crosses the wire as a request and comes back as a 
   host.onMessage((raw) => seen.push(raw));
   const bus = createFakeBus({});
   const agent = startAgent({
-    transport: far, clock, log: silent,
+    transport: far, clock, log: silentLog,
     backends: { kwin: () => createKwinBackend({ connect: async () => bus, scriptDir: tmp(), env: {} }) },
     onExit: () => {},
   });

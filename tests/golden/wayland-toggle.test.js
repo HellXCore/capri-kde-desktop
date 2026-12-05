@@ -7,28 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createToggleRegion, LEAVE_MS, PADDING } = require('../../src/main/platform/input/toggle');
-
-function fakeTimers() {
-  let now = 0;
-  let id = 0;
-  const due = new Map();
-  return {
-    setTimeout: (fn, ms) => { due.set(++id, { fn, at: now + ms }); return id; },
-    clearTimeout: (h) => due.delete(h),
-    advance(ms) {
-      const end = now + ms;
-      for (;;) {
-        const next = [...due.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
-        if (!next) break;
-        now = next[1].at;
-        due.delete(next[0]);
-        next[1].fn();
-      }
-      now = end;
-    },
-    get pending() { return due.size; },
-  };
-}
+const { createFakeClock } = require('../fakes/fake-clock');
 
 function fakeOverlay() {
   const o = {
@@ -45,7 +24,7 @@ const RECT = [{ x: 100, y: 100, width: 50, height: 50 }];
 const make = (overlay, timers) => createToggleRegion({ overlay, timers, log: { log() {}, warn() {} }, trace: false });
 
 test('enter is immediate, leave waits leaveMs', () => {
-  const t = fakeTimers();
+  const t = createFakeClock();
   const o = fakeOverlay();
   const r = make(o, t);
   assert.deepEqual(o.told.ignore, [true]); // click-through from the start
@@ -63,7 +42,7 @@ test('enter is immediate, leave waits leaveMs', () => {
 });
 
 test('re-enter within the grace period: the give-back is cancelled, no flip', () => {
-  const t = fakeTimers();
+  const t = createFakeClock();
   const o = fakeOverlay();
   const r = make(o, t);
   r.set(RECT);
@@ -80,7 +59,7 @@ test('re-enter within the grace period: the give-back is cancelled, no flip', ()
 });
 
 test('the padding is hers: 6 px around the rect counts, 7 does not', () => {
-  const t = fakeTimers();
+  const t = createFakeClock();
   const o = fakeOverlay();
   const r = make(o, t);
   r.set(RECT);
@@ -95,7 +74,7 @@ test('the padding is hers: 6 px around the rect counts, 7 does not', () => {
 });
 
 test('rects appearing under a still pointer take it at once; empty rects are dropped', () => {
-  const t = fakeTimers();
+  const t = createFakeClock();
   const o = fakeOverlay();
   const r = make(o, t);
   r.pointer({ x: 110, y: 110 });
@@ -107,7 +86,7 @@ test('rects appearing under a still pointer take it at once; empty rects are dro
 });
 
 test('reapply says it again without a flip', () => {
-  const t = fakeTimers();
+  const t = createFakeClock();
   const o = fakeOverlay();
   const r = make(o, t);
   r.reapply();
@@ -118,7 +97,7 @@ test('reapply says it again without a flip', () => {
 });
 
 test('close cancels a pending give-back', () => {
-  const t = fakeTimers();
+  const t = createFakeClock();
   const o = fakeOverlay();
   const r = make(o, t);
   r.set(RECT);
@@ -131,7 +110,7 @@ test('close cancels a pending give-back', () => {
 });
 
 test('invalid pointer positions are not heard', () => {
-  const t = fakeTimers();
+  const t = createFakeClock();
   const o = fakeOverlay();
   const r = make(o, t);
   r.pointer(null);
@@ -143,7 +122,7 @@ test('invalid pointer positions are not heard', () => {
 });
 
 test('a destroyed window is told nothing', () => {
-  const t = fakeTimers();
+  const t = createFakeClock();
   const o = fakeOverlay();
   const r = make(o, t);
   r.set(RECT);

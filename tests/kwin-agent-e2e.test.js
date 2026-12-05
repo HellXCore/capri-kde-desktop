@@ -12,19 +12,12 @@ const path = require('node:path');
 const { fork } = require('node:child_process');
 const { Bus } = require('../src/main/platform/agent/lib/dbus-mini');
 const { createKwinBackend } = require('../src/main/platform/agent/backends/kwin');
+const { until } = require('./fakes/helpers');
+const { silentLog } = require('./fakes/helpers'); 
 
 const FAKE = path.join(__dirname, 'fakes', 'kwin-fake.js');
 const ENV = { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null, kwinUnits: 'system' };
 const clock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
-const silent = { debug() {}, info() {}, warn() {}, error() {} };
-
-const until = async (fn, ms = 15000) => {
-  const t0 = Date.now();
-  while (!fn()) {
-    if (Date.now() - t0 > ms) throw new Error('timed out waiting for the kwin agent');
-    await new Promise((r) => setTimeout(r, 20));
-  }
-};
 
 async function skipReason() {
   let bus = null;
@@ -38,7 +31,7 @@ async function skipReason() {
 
 function makeCtx(events) {
   return {
-    env: ENV, clock, log: silent, exec: async () => '',
+    env: ENV, clock, log: silentLog, exec: async () => '',
     connectBus: () => Bus.connect(), displays: () => [],
     identity: () => ({ pid: 4242, title: 'capri-overlay', xid: null }),
     emit: (type, p) => events.push([type, p]),
@@ -59,16 +52,16 @@ test('kwin e2e: handshake on a real bus; a restarted KWin reloads the script', {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const messages = [];
   const fake = forkFake(t, messages);
-  await until(() => messages.some((m) => m.kind === 'owned'));
+  await until(() => messages.some((m) => m.kind === 'owned'), 15000);
 
   const events = [];
   const backend = createKwinBackend({ scriptDir: dir });
   await backend.start(makeCtx(events));
   t.after(() => backend.stop());
-  await until(() => events.some(([ty, p]) => ty === 'health' && p.state === 'ready'));
+  await until(() => events.some(([ty, p]) => ty === 'health' && p.state === 'ready'), 15000);
   assert.ok(messages.some((m) => m.kind === 'loaded'));
   assert.ok(messages.some((m) => m.kind === 'ran'));
-  await until(() => events.some(([ty]) => ty === 'frame'));
+  await until(() => events.some(([ty]) => ty === 'frame'), 15000);
 
   // KWin restarts: the name is lost and taken again from a fresh connection
   const loads = () => messages.filter((m) => m.kind === 'loaded').length;
@@ -78,7 +71,7 @@ test('kwin e2e: handshake on a real bus; a restarted KWin reloads the script', {
   fake.send('restart');
   await until(() => loads() > before.loads, 20000);
   await until(() => readies() > before.readies, 20000);
-  await until(() => frames() > before.frames);
+  await until(() => frames() > before.frames, 15000);
   assert.ok(events.some(([ty, p]) => ty === 'health' && p.state === 'degraded'));
 });
 
@@ -89,7 +82,7 @@ test('kwin e2e: the work area comes from the script, not from the client', { tim
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const messages = [];
   const fake = forkFake(t, messages);
-  await until(() => messages.some((m) => m.kind === 'owned'));
+  await until(() => messages.some((m) => m.kind === 'owned'), 15000);
 
   // the client's own work area is the whole screen here; only the script knows the panel
   const display = {
@@ -102,7 +95,7 @@ test('kwin e2e: the work area comes from the script, not from the client', { tim
   const backend = createKwinBackend({ scriptDir: dir });
   await backend.start({ ...makeCtx(events), displays: () => [display] });
   t.after(() => backend.stop());
-  await until(() => events.some(([ty, p]) => ty === 'health' && p.state === 'ready'));
+  await until(() => events.some(([ty, p]) => ty === 'health' && p.state === 'ready'), 15000);
 
   assert.deepEqual(await backend.command('observe.workArea', { displayId: 1 }), { x: 0, y: 0, w: 1920, h: 1040 });
   assert.ok(messages.some((m) => m.kind === 'commands' && m.commands.some((c) => c.op === 'workArea')));

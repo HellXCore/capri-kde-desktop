@@ -7,24 +7,18 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { supervise, DEFAULT_POLICY } = require('../src/main/core/supervisor');
 const { createFakeClock } = require('./fakes/fake-clock');
+const { recordingLog } = require('./fakes/helpers');
 
 const POLICY = { backoffMs: [10, 20, 40], stableAfterMs: 1000, startTimeoutMs: 50 };
 
 // A start settles when the test says so; this lets the promise's own callbacks run.
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function recorder() {
-  const lines = [];
-  const log = {};
-  for (const level of ['debug', 'info', 'warn', 'error']) log[level] = (msg) => lines.push([level, msg]);
-  return { log, lines };
-}
-
 // A supervisor around a component the test drives: `starts` holds one { resolve, reject } per
 // attempt, `stopped` what was torn down, `seen` the states it went through, `lines` what it logged.
 function make(over = {}) {
   const clock = createFakeClock();
-  const { log, lines } = recorder();
+  const { log, lines } = recordingLog();
   const starts = [];
   const stopped = [];
   const sup = supervise({
@@ -52,7 +46,7 @@ test('the policy written down is the default', () => {
 });
 
 test('a name, start, stop and a clock are required', () => {
-  const { log } = recorder();
+  const { log } = recordingLog();
   const base = { name: 'agent', start: async () => null, stop: async () => {}, clock: createFakeClock(), log };
   for (const bad of [{ name: '' }, { name: '  ' }, { name: 42 }, { start: null }, { stop: 'no' }, { clock: null }, { clock: {} }]) {
     assert.throws(() => supervise({ ...base, ...bad }), TypeError, JSON.stringify(bad));
