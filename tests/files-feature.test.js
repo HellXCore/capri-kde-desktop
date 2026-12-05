@@ -25,6 +25,7 @@ function make(t, { paths = [], shot = Buffer.from('png') } = {}) {
   };
   const files = createFiles({
     shell,
+    captureScreen: (o) => shell.os.screenshot(o),
     userPath: () => dir,
     openPath: async (file) => { opened.push(['open', file]); return ''; },
     showItemInFolder: (file) => opened.push(['reveal', file]),

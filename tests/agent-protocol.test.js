@@ -141,10 +141,22 @@ test('an opaque result is still bounded', () => {
   const wide = Object.fromEntries(Array.from({ length: 129 }, (_, i) => [`k${i}`, i]));
   assert.equal(refusal({ v: 1, kind: 'res', type: 'os.windows', id: 1, payload: wide }).code, 'invalid');
   const huge = 'x'.repeat(4 * 1024 * 1024 + 1);
-  assert.equal(refusal({ v: 1, kind: 'res', type: 'os.screenshot', id: 1, payload: huge }).code, 'invalid');
+  // the common bound, on a type that keeps it: the picture type's own room is pinned below
+  assert.equal(refusal({ v: 1, kind: 'res', type: 'os.windows', id: 1, payload: huge }).code, 'invalid');
   for (const bad of [NaN, Infinity, undefined, () => {}, 10n]) {
     assert.equal(refusal({ v: 1, kind: 'res', type: 'os.windows', id: 1, payload: { bad } }).code, 'invalid');
   }
+});
+
+test('a screenshot reply gets room for a big picture; every other reply keeps the 4 MiB bound', () => {
+  const big = 'x'.repeat(6 * 1024 * 1024); // a 4K screen's PNG in base64, past the old bound
+  const wire = encode({ kind: 'res', type: 'os.screenshot', id: 1, payload: big });
+  assert.equal(decode(wire).payload, big);
+  assert.equal(decode(JSON.parse(JSON.stringify(wire))).payload, big); // through the wire's copy
+  const over = 'x'.repeat(48 * 1024 * 1024 + 1);
+  assert.equal(refusal({ v: 1, kind: 'res', type: 'os.screenshot', id: 1, payload: over }).code, 'invalid');
+  // the room is the picture type's own, not a general loosening
+  assert.equal(refusal({ v: 1, kind: 'res', type: 'os.search', id: 1, payload: 'x'.repeat(4 * 1024 * 1024 + 1) }).code, 'invalid');
 });
 
 test('normalisation: strings are trimmed and cut, numbers are never clamped', () => {

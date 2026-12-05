@@ -164,6 +164,25 @@ test('requests are answered; a refusal carries its code; nothing becomes null', 
   await m.agent.stop();
 });
 
+test('a reply that does not fit the protocol is refused, not silence; the agent lives', async () => {
+  const m = make();
+  m.send(cmd('hello', HELLO));
+  await flush();
+  m.fb.override('os.media', { payload: 'x'.repeat(4 * 1024 * 1024 + 1) });
+  m.send(req(11, 'os.media', { action: 'pause' }));
+  await flush();
+  const refused = m.of('os.media').at(-1);
+  assert.equal(refused?.kind, 'res', 'the caller was left without an answer');
+  assert.equal(refused.id, 11);
+  assert.equal(refused.err.code, 'reply-invalid');
+  assert.ok(m.lines.some(([l, msg]) => l === 'error' && /reply to os\.media failed/.test(msg)));
+  assert.equal(m.agent.state(), 'ready');
+  m.send(req(12, 'os.terminal', { command: ['true'] }));
+  await flush();
+  assert.equal(m.of('os.terminal').at(-1).payload, true);
+  await m.agent.stop();
+});
+
 test('commands reach the backend; a refused command is logged and the agent lives', async () => {
   const m = make();
   m.send(cmd('hello', HELLO));

@@ -42,33 +42,38 @@ const nullable = (inner) => (value, path) => (value === null ? null : inner(valu
 // walk without end.
 const LIMITS = { depth: 8, string: 4 * 1024 * 1024, items: 1024, keys: 128 };
 
-/** @param {unknown} value @param {string} path @param {number} depth @returns {unknown} */
-function jsonAt(value, path, depth) {
+// A picture of a 4K screen, or of several monitors, is more than 4 MiB once base64-encoded. Its
+// own reply type gets the room it needs; every other reply keeps the common bound.
+/** @type {Readonly<Record<string, number>>} */
+const RES_STRING_LIMIT = Object.freeze({ 'os.screenshot': 48 * 1024 * 1024 });
+
+/** @param {unknown} value @param {string} path @param {number} depth @param {number} [stringLimit] @returns {unknown} */
+function jsonAt(value, path, depth, stringLimit = LIMITS.string) {
   if (value === null || typeof value === 'boolean') return value;
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) throw new ValidationError(path, 'expected a finite number');
     return value;
   }
   if (typeof value === 'string') {
-    if (value.length > LIMITS.string) throw new ValidationError(path, 'string too long');
+    if (value.length > stringLimit) throw new ValidationError(path, 'string too long');
     return value;
   }
   if (depth >= LIMITS.depth) throw new ValidationError(path, 'nested too deep');
   if (Array.isArray(value)) {
     if (value.length > LIMITS.items) throw new ValidationError(path, `at most ${LIMITS.items} items`);
-    return value.map((item, i) => jsonAt(item, `${path}[${i}]`, depth + 1));
+    return value.map((item, i) => jsonAt(item, `${path}[${i}]`, depth + 1, stringLimit));
   }
   if (typeof value === 'object') {
     const rec = /** @type {Record<string, unknown>} */ (value);
     const keys = Object.keys(rec);
     if (keys.length > LIMITS.keys) throw new ValidationError(path, `at most ${LIMITS.keys} keys`);
-    return Object.fromEntries(keys.map((k) => [k, jsonAt(rec[k], path ? `${path}.${k}` : k, depth + 1)]));
+    return Object.fromEntries(keys.map((k) => [k, jsonAt(rec[k], path ? `${path}.${k}` : k, depth + 1, stringLimit)]));
   }
   throw new ValidationError(path, 'not JSON-compatible');
 }
 
-/** @type {Check} */
-const json = (value, path = '') => jsonAt(value, path, 0);
+/** @param {unknown} value @param {string} path @param {number} [stringLimit] @returns {unknown} */
+const json = (value, path = '', stringLimit = LIMITS.string) => jsonAt(value, path, 0, stringLimit);
 
 // ---------- the shapes the catalog speaks ----------
 
@@ -189,8 +194,10 @@ function decode(raw) {
     if (raw.payload !== undefined) throw new ProtocolError('invalid', `${type}: res carries payload or err, not both`);
     err = /** @type {{ code: string, msg: string }} */ (checked(() => errCheck(raw.err, 'err')));
   }
+  // A reply's string bound is its type's own: a screen picture needs room the rest do not get.
+  const stringLimit = RES_STRING_LIMIT[type] ?? LIMITS.string;
   const payload = kind === 'res'
-    ? (err ? undefined : checked(() => json(raw.payload === undefined ? null : raw.payload, 'payload')))
+    ? (err ? undefined : checked(() => json(raw.payload === undefined ? null : raw.payload, 'payload', stringLimit)))
     : checked(() => entry.payload(raw.payload ?? {}, 'payload'));
   /** @type {Envelope} */
   const out = { v: PROTO, kind: /** @type {Envelope['kind']} */ (kind), type };

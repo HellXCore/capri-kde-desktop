@@ -22,11 +22,12 @@ const setup = require('../setup');
 const apps = require('../apps');
 const { createLaunch } = require('../launch');
 const { createFiles } = require('../files');
+const { createCapturer } = require('./capturer');
 const settingsPatch = require('../settings-patch');
 
 function createFeatures({
   store, desktopShell, clock, configRepo, host, desktop, updates, memory,
-  app, shell, dialog, fs, safeStorage, nativeImage, settings, smoke,
+  app, shell, dialog, fs, safeStorage, nativeImage, settings, smoke, capturer = null,
 }) {
   const secrets = createSecretStore({ safeStorage, log: createLogger({ scope: 'secrets' }) });
   const callbacks = {
@@ -58,8 +59,16 @@ function createFeatures({
     shell: desktopShell, userPath: callbacks.userPath, openExternal: callbacks.openExternal,
     openPath: callbacks.openPath, protocolHandler: callbacks.protocolHandler,
   });
+  const hostCapturer = capturer || createCapturer(require('electron'));
+  const captureScreen = async (o) => {
+    try {
+      const b = await desktopShell.os.screenshot(o);
+      if (b) return b;
+    } catch { /* intentional: fall back to the host's own capture */ }
+    return desktopShell.caps().screenshot.includes('capturer') ? hostCapturer.capture(o) : null;
+  };
   const files = createFiles({
-    shell: desktopShell, userPath: callbacks.userPath, openPath: callbacks.openPath,
+    shell: desktopShell, captureScreen, userPath: callbacks.userPath, openPath: callbacks.openPath,
     showItemInFolder: callbacks.showItemInFolder,
     shellDisplay: desktop.shellDisplay, displays: desktop.displays,
   });
@@ -74,7 +83,7 @@ function createFeatures({
   }
   return {
     chat,
-    look: createLook({ store, shell: desktopShell, clock, config: configRepo, llm, ollama, chat, nativeImage, host: callbacks }),
+    look: createLook({ store, captureScreen, clock, config: configRepo, llm, ollama, chat, nativeImage, host: callbacks }),
     apps: createApps({ shell: desktopShell, apps, launch, files, host: callbacks }),
     setup: createSetup({ store, shell: desktopShell, config: configRepo, llm, ollama, setup, secrets, chat, totalmem: () => os.totalmem(), host: callbacks }),
     settings: createSettings({

@@ -33,6 +33,7 @@ const { createDesiredState } = require('./state');
 
 const REQUEST_TIMEOUT_MS = 5000;
 const BEAT_TIMEOUT_MS = 6000;
+const SCREENSHOT_TIMEOUT_MS = 30000;
 
 /** @param {string} code @param {string} msg @returns {Refusal} */
 const failure = (code, msg) => Object.assign(new Error(msg), { code });
@@ -175,8 +176,8 @@ function createAgentShell({
     }
   };
 
-  /** @param {string} type @param {Record<string, unknown>} payload @returns {Promise<any>} */
-  const request = (type, payload) => {
+  /** @param {string} type @param {Record<string, unknown>} payload @param {number} [timeoutMs] @returns {Promise<any>} */
+  const request = (type, payload, timeoutMs = requestTimeoutMs) => {
     if (fatal) return Promise.reject(fatal);
     if (done) return Promise.reject(stoppedError());
     const h = current;
@@ -185,8 +186,8 @@ function createAgentShell({
       const id = nextId++;
       const timer = clock.setTimeout(() => {
         pending.delete(id);
-        reject(failure('timeout', `${type}: no answer in ${requestTimeoutMs} ms`));
-      }, requestTimeoutMs);
+        reject(failure('timeout', `${type}: no answer in ${timeoutMs} ms`));
+      }, timeoutMs);
       pending.set(id, { type, resolve, reject, timer });
       try {
         h.transport.send(encode({ kind: 'req', type, id, payload }));
@@ -297,7 +298,22 @@ function createAgentShell({
       return refuse(failure('protocol-version', `the agent speaks protocol ${String(raw.v)}, this build speaks ${PROTO}`));
     }
     const msg = codec.read(raw);
-    if (!msg) return;
+    if (!msg) {
+      // A reply we cannot read must not leave its caller waiting out the timeout: the request it
+      // answers is refused at once. Only a res envelope with a whole id counts — anything else is
+      // junk the codec has already counted and logged.
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)
+        && 'kind' in raw && raw.kind === 'res' && 'id' in raw
+        && typeof raw.id === 'number' && Number.isInteger(raw.id)) {
+        const p = pending.get(raw.id);
+        if (p) {
+          pending.delete(raw.id);
+          clock.clearTimeout(p.timer);
+          p.reject(failure('invalid-result', `${p.type}: the reply does not fit the protocol`));
+        }
+      }
+      return;
+    }
     if (msg.kind === 'res') return answer(msg);
     if (msg.kind === 'evt') return event(msg);
     // a host-bound command echoed back: the catalog's kinds keep everything else out
@@ -388,7 +404,7 @@ function createAgentShell({
       launch: (id) => request('os.launch', { id }),
       media: (action) => request('os.media', { action }),
       search: (query, o) => request('os.search', { query, exts: o?.exts ?? [] }),
-      screenshot: (o) => request('os.screenshot', { display: o.display, multi: o.multi }),
+      screenshot: (o) => request('os.screenshot', { display: o.display, multi: o.multi }, SCREENSHOT_TIMEOUT_MS),
       terminal: (command) => request('os.terminal', { command }),
     },
     setDisplays: (list) => { wish.setDisplays(list); post('displays', { list }); },

@@ -2,18 +2,18 @@
 
 // She looks at your screen: a picture of the screen she's on, kept in memory a moment for her AI
 // to look at (never written anywhere), what her AI says about it, where that AI runs, and how hard
-// the processor works. The shell takes the picture; the image codec and the screens are handed in.
+// the processor works. The capture, the image codec and the screens are handed in.
 
 const { randomUUID } = require('node:crypto');
 
 /** @typedef {import('../types').Store} Store */
 /** @typedef {import('../types').Clock} Clock */
 /** @typedef {import('../types').ConfigRepo} ConfigRepo */
-/** @typedef {import('../types').DesktopShell} DesktopShell */
 
 /**
  * @param {{
- *   store: Store, shell: DesktopShell, clock: Clock, config: ConfigRepo,
+ *   store: Store, clock: Clock, config: ConfigRepo,
+ *   captureScreen: (o: { display: import('../../core/ports').DisplayInfo, multi: boolean }) => Promise<Buffer | null>,
  *   llm: any, ollama: any, chat: any, nativeImage: any,
  *   host: {
  *     shellDisplay: () => any, // the target screen in the shell's own shape (DisplayInfo on the port)
@@ -22,14 +22,14 @@ const { randomUUID } = require('node:crypto');
  *   },
  * }} deps
  */
-function createLook({ store, shell, clock, config, llm, ollama, chat, nativeImage, host }) {
+function createLook({ store, captureScreen, clock, config, llm, ollama, chat, nativeImage, host }) {
   const snaps = new Map(); // id -> the picture, base64 JPEG
   /** @type {Array<{ idle: number, total: number }> | null} */
   let cpuBefore = null;
 
   // 1280 px wide at most: enough to read, light to send.
   async function snapScreen() {
-    const raw = await shell.os.screenshot({ display: host.shellDisplay(), multi: host.displays().length > 1 });
+    const raw = await captureScreen({ display: host.shellDisplay(), multi: host.displays().length > 1 });
     if (!raw) throw new Error('no picture of the screen');
     // The agent shell resolves a PNG Buffer (port contract); the legacy one a nativeImage. Normalise here.
     const shot = Buffer.isBuffer(raw) ? nativeImage.createFromBuffer(raw) : raw;

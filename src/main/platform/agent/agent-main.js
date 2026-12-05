@@ -183,6 +183,7 @@ function startAgent({
       transport.send(codec.encode({ kind: 'res', type: msg.type, id: msg.id, payload }));
     } catch (err) {
       log.error(`reply to ${msg.type} failed: ${err instanceof Error ? err.message : String(err)}`);
+      refuse(msg, failure('reply-invalid', 'the answer does not fit the protocol'));
     }
   };
 

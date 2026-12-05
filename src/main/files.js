@@ -15,13 +15,14 @@ const junk = (p) => p.split(path.sep).some((seg) => JUNK.has(seg));
 
 /**
  * @param {{ shell: import('./core/ports').DesktopShell, f?: typeof fs,
+ *           captureScreen: (o: { display: import('./core/ports').DisplayInfo, multi: boolean }) => Promise<Buffer | null>,
  *           userPath: (name: string) => string, openPath: (file: string) => Promise<string>,
  *           showItemInFolder: (file: string) => void,
  *           shellDisplay: () => import('./core/ports').DisplayInfo,
  *           displays: () => unknown[], now?: () => Date }} o
  */
 function createFiles({
-  shell, f = fs, userPath, openPath, showItemInFolder, shellDisplay, displays, now = () => new Date(),
+  shell, f = fs, captureScreen, userPath, openPath, showItemInFolder, shellDisplay, displays, now = () => new Date(),
 }) {
   const found = new Set(); // what a search showed you: the only paths she opens from here
 
@@ -50,10 +51,10 @@ function createFiles({
     if (err) throw new Error(err);
   }
 
-  // A picture of the screen she is on, kept with your pictures. The port answers PNG bytes (the
-  // legacy shell still answers an image object); both are written as they are.
+  // A picture of the screen she is on, kept with your pictures. The capture answers PNG bytes
+  // (an image object is still tolerated); both are written as they are.
   async function screenshot() {
-    const raw = await shell.os.screenshot({ display: shellDisplay(), multi: displays().length > 1 });
+    const raw = await captureScreen({ display: shellDisplay(), multi: displays().length > 1 });
     if (!raw) throw new Error('no picture of the screen');
     const png = Buffer.isBuffer(raw) ? raw : raw.toPNG();
     const dir = path.join(userPath('pictures'), 'Screenshots');

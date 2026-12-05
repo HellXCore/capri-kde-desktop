@@ -127,6 +127,45 @@ test('a request that is never answered times out, and the next one is answered',
   await m.shell.stop();
 });
 
+// A picture is not a quick question: the agent may try spectacle (up to 15 s) and then the
+// portal (up to 10 s) inside one request. Its wait covers the whole stack; the rest keep the default.
+test('screenshot: the wait covers the tool stack; other requests keep the 5 s default', async () => {
+  const m = make();
+  await m.shell.start();
+  m.control('fake.stall');
+  let settled = null;
+  const shot = m.shell.os.screenshot({ display: DISPLAY, multi: false });
+  shot.then((png) => { settled = { png }; }, (err) => { settled = { err }; });
+  const refused = assert.rejects(m.shell.os.media('pause'), { code: 'timeout' });
+  m.clock.advance(5000);
+  await refused; // everything else still times out at the default
+  await flush();
+  assert.equal(settled, null, 'the picture was refused at 5 s while its tools may take 25');
+  m.control('fake.release');
+  assert.ok(Buffer.isBuffer(await shot)); // the picture that took its time still arrives
+  await m.shell.stop();
+});
+
+test('screenshot: a picture that never comes times out at 30 s, and the message says so', async () => {
+  const m = make();
+  await m.shell.start();
+  m.control('fake.stall');
+  let settled = null;
+  const shot = m.shell.os.screenshot({ display: DISPLAY, multi: false });
+  shot.then((png) => { settled = { png }; }, (err) => { settled = { err }; });
+  // a live agent keeps beating while its tools work (the watchdog has its own test)
+  for (let left = 29999; left > 0; left -= 2000) {
+    m.clock.advance(Math.min(2000, left));
+    m.control('fake.beat', { t: m.clock.now() });
+    await flush();
+  }
+  assert.equal(settled, null);
+  m.clock.advance(1);
+  await assert.rejects(shot, { code: 'timeout', message: /os\.screenshot: no answer in 30000 ms/ });
+  m.control('fake.release');
+  await m.shell.stop();
+});
+
 test("the agent's error is the caller's code; a wrong result shape is refused", async () => {
   const m = make();
   await m.shell.start();
@@ -145,6 +184,45 @@ test('a picture crosses as base64 and reaches the caller as a Buffer', async () 
   assert.ok(Buffer.isBuffer(png));
   assert.deepEqual([...png], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   await m.shell.stop();
+});
+
+test('a big picture (6 MiB of base64) crosses memoryPair whole and becomes a Buffer', async () => {
+  const m = make();
+  await m.shell.start();
+  // while it is ready: the beat watchdog and the supervisor's stability window
+  const armed = m.clock.pending;
+  const bytes = Buffer.alloc(4.5 * 1024 * 1024, 7); // 6 MiB once base64-encoded
+  let settled = null;
+  const shot = m.shell.os.screenshot({ display: DISPLAY, multi: false });
+  shot.then((b) => { settled = b; }, (e) => { settled = e; });
+  // the request above is id 1; the reply rides raw, as the agent's own encode would send it
+  m.control('fake.raw', { v: 1, kind: 'res', type: 'os.screenshot', id: 1, payload: bytes.toString('base64') });
+  await flush();
+  assert.ok(Buffer.isBuffer(settled), 'the 6 MiB picture never arrived');
+  assert.equal(settled.length, bytes.length);
+  assert.equal(settled[0], 7);
+  assert.equal(m.clock.pending, armed); // answered without the clock moving, its timer gone
+  await m.shell.stop();
+  assert.equal(m.clock.pending, 0);
+});
+
+test('a reply over the picture bound is refused at once (invalid-result), not by the timeout', async () => {
+  const m = make();
+  await m.shell.start();
+  const armed = m.clock.pending; // the beat watchdog and the stability window
+  let settled = null;
+  const shot = m.shell.os.screenshot({ display: DISPLAY, multi: false });
+  shot.then((b) => { settled = b; }, (e) => { settled = e; });
+  m.control('fake.raw', { v: 1, kind: 'res', type: 'os.screenshot', id: 1, payload: 'x'.repeat(48 * 1024 * 1024 + 1) });
+  await flush();
+  assert.ok(settled instanceof Error, 'the oversized reply was dropped in silence');
+  assert.equal(settled.code, 'invalid-result');
+  assert.match(settled.message, /os\.screenshot/);
+  assert.ok(m.lines.some(([l, msg]) => l === 'warn' && /protocol\.invalid/.test(msg))); // still counted and logged
+  assert.equal(m.clock.pending, armed); // refused without the clock moving, its timer gone
+  assert.equal(await m.shell.os.media('pause'), true); // the shell goes on serving
+  await m.shell.stop();
+  assert.equal(m.clock.pending, 0);
 });
 
 test("caps: the host's expectation before ready, the agent's report after", async () => {

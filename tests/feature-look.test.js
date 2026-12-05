@@ -40,7 +40,7 @@ function make({ provider = 'ollama', canSee = true, shot, width = 800, llmChat, 
   const ollama = { canSee: async () => canSee, isCloud: () => false };
   const chat = { pickModel: () => models[0] || null, refreshModels: async () => models, llmConfig: (c) => c };
   const look = createLook({
-    store, shell, clock, config: { load: () => config }, llm, ollama, chat,
+    store, captureScreen: (o) => shell.os.screenshot(o), clock, config: { load: () => config }, llm, ollama, chat,
     nativeImage: { createFromBuffer: () => image },
     host: {
       shellDisplay: () => DISPLAY, displays: () => [DISPLAY],
