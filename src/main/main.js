@@ -27,11 +27,13 @@ const { createDemo } = require('./app/demo');
 const { createPowerWatch } = require('./app/power');
 const { createBridge } = require('./features/bridge');
 const { createDebugHandler } = require('./app/debug');
+const { createProfiler, profileFlags } = require('./app/profiler');
 
 const llm = require('./llm');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const DEV = process.argv.includes('--dev');
+const PROFILE = profileFlags(process.argv, DEV); // --profile counts what main does, --profile-window shows it
 const SMOKE = process.argv.includes('--smoke-test');
 const PORT = Number(process.env.CAPRI_PORT) || 47823;
 const clock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
@@ -67,15 +69,17 @@ function main() {
   applyRender({ app, configRepo, store, dev: DEV });
   if (!app.requestSingleInstanceLock()) { app.quit(); return; }
   let desktop = null, host = null, features = null, demo = null, smoke = null;
-  let settings = null, updates = null, tray = null, powerWatch = null, bridge = null;
+  let settings = null, updates = null, tray = null, powerWatch = null, bridge = null, profiler = null;
   app.on('second-instance', () => host?.sendCommand('status'));
   app.whenReady().then(() => {
     if (!['codex', 'claude'].includes(configRepo.load().assistant)) configRepo.save({ assistant: assistant(configRepo.load().assistant).id });
     if (!DEV) Menu.setApplicationMenu(null);
+    profiler = PROFILE.on ? createProfiler({ app }).start() : null; // first: it counts the windows and the agent from their start
     serveProtocol({ protocol, net, root: ROOT, soundsDir: () => path.join(app.getPath('userData'), 'sounds') });
     desktop = createDesktop({
       app, BrowserWindow, screen, globalShortcut, nativeTheme, clock, store, configRepo,
       envFacts, dev: DEV, smoke: SMOKE, host: () => host,
+      launcher: profiler && profiler.wrapLauncher(require('./app/agent-launcher').createUtilityLauncher()),
     });
     host = createHost({
       app, shell, fs, store, configRepo, clock, desktop, llm, root: ROOT, port: PORT,
@@ -101,7 +105,7 @@ function main() {
     });
     demo = createDemo({ BrowserWindow, host, desktop, configRepo, alwaysOnTop: PERCH_ON_TOP });
     registerChannels({
-      ipcMain, app, screen, clipboard, ClipboardItem, shell, fs, store, configRepo, host, desktop,
+      ipcMain: profiler ? profiler.wrapIpc(ipcMain) : ipcMain, app, screen, clipboard, ClipboardItem, shell, fs, store, configRepo, host, desktop,
       features, demo, smoke, settings: () => settings, tray: () => tray, dev: DEV, smokeFlag: SMOKE,
     });
     host.refreshSessionFacts();
@@ -110,6 +114,7 @@ function main() {
     // A shell that refuses to start (a protocol or backend mismatch, a quit before the first
     // ready) has already said 'failed' on its health channel; she runs without the platform.
     desktop.start().catch((err) => console.error(`[capri] platform shell: ${err.message}`));
+    if (PROFILE.window) profiler.openWindow({ BrowserWindow, root: ROOT });
     if (!SMOKE) {
       bridge = createBridge({
         port: PORT, clock, log: createLogger({ scope: 'bridge' }),
@@ -117,7 +122,7 @@ function main() {
         onEvent: (evt) => !llm.isChatSession(evt.session_id) && desktop.overlay()?.webContents.send('claude:event', evt),
         debug: DEV ? createDebugHandler({
           BrowserWindow, fs, overlay: () => desktop.overlay(), settings: () => settings, tray: () => tray,
-          power: () => powerWatch, sendCommand: (name, payload) => host.sendCommand(name, payload),
+          power: () => powerWatch, perf: () => profiler, sendCommand: (name, payload) => host.sendCommand(name, payload),
           captureDir: () => path.join(app.isPackaged ? app.getPath('userData') : ROOT, 'captures'),
           alwaysOnTop: PERCH_ON_TOP,
         }) : null,

@@ -10,7 +10,4 @@ captures/
 repomix.config.json
 .repomixignore
 capricorn-repomix-output.md
-docs/agent-spike.dev.json
-docs/agent-spike.packaged.json
-docs/agent-spike.md
-docs/baseline.wayland-kde.json
+docs/bench/

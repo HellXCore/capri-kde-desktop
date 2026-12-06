@@ -16,13 +16,14 @@ const path = require('node:path');
  *   settings: () => any,
  *   tray: () => any,
  *   power: () => any,
+ *   perf?: () => any,
  *   sendCommand: (name: string, payload?: Record<string, unknown>) => void,
  *   captureDir: () => string,
  *   alwaysOnTop?: boolean,
  * }} deps
  */
 function createDebugHandler({
-  BrowserWindow, fs, overlay, settings, tray, power, sendCommand, captureDir, alwaysOnTop = true,
+  BrowserWindow, fs, overlay, settings, tray, power, perf = () => null, sendCommand, captureDir, alwaysOnTop = true,
 }) {
   const testWins = new Map(); // name -> the plain window opened for her to sit on
 
@@ -38,6 +39,12 @@ function createDebugHandler({
       if (typeof body.away === 'boolean') watch?.test(body.away);
       else if (body.event) watch?.emit(String(body.event));
       return { ok: true, value: watch?.state() ?? null };
+    }
+    if (route === 'perf') {
+      // The profiler's counters since the last reset (--profile), and a fresh start of them if asked.
+      const profiler = perf();
+      if (!profiler) throw new Error('start the app with --profile');
+      return { ok: true, value: profiler.snapshot({ reset: body.reset === true }) };
     }
     if (route === 'reload') {
       overlay().webContents.reloadIgnoringCache();

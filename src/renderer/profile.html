@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- A dev tool that shows numbers and loads nothing: the one inline script is its own. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+  <title>Capri profiler</title>
+  <style>
+    :root { color-scheme: dark; --bg: #14121c; --fg: #e8e4f2; --dim: #8a849c; --line: #2a2638; --hot: #ff8a5c; --ok: #7bd88f; }
+    @media (prefers-color-scheme: light) { :root { color-scheme: light; --bg: #faf9fd; --fg: #1d1a28; --dim: #6b6580; --line: #e2dff0; --hot: #d1431a; --ok: #1f8a3b; } }
+    body { margin: 0; padding: 12px 14px; background: var(--bg); color: var(--fg); font: 12px/1.45 ui-monospace, "DejaVu Sans Mono", monospace; }
+    h2 { margin: 14px 0 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: right; padding: 2px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+    th { color: var(--dim); font-weight: normal; }
+    .hot { color: var(--hot); } .self { color: var(--dim); font-style: italic; }
+    canvas { width: 100%; height: 56px; display: block; border: 1px solid var(--line); }
+    .row { display: flex; gap: 16px; align-items: baseline; } .big { font-size: 20px; }
+    #empty { color: var(--dim); }
+  </style>
+</head>
+<body>
+  <p id="empty">Waiting for the first tick…</p>
+  <div id="main" hidden>
+    <div class="row"><span>loop p99 <b class="big" id="p99">–</b> ms</span><span>max <b id="max">–</b> ms</span><span>cpu total <b id="cpu">–</b>%</span></div>
+    <h2>Loop delay p99 (ms) · CPU total (%)</h2>
+    <canvas id="chart" width="560" height="56"></canvas>
+    <h2>Processes (last tick)</h2>
+    <table id="procs"><thead><tr><th>type</th><th>pid</th><th>cpu %</th><th>mem MB</th></tr></thead><tbody></tbody></table>
+    <h2>IPC in (renderer → main), last 10 s</h2>
+    <table id="ipcIn"><thead><tr><th>channel</th><th>/s</th><th>avg ms</th><th>KB/s</th></tr></thead><tbody></tbody></table>
+    <h2>IPC out (main → renderer), last 10 s</h2>
+    <table id="ipcOut"><thead><tr><th>channel</th><th>/s</th><th></th><th>KB/s</th></tr></thead><tbody></tbody></table>
+    <h2>Agent in, last 10 s</h2>
+    <table id="agentIn"><thead><tr><th>kind:type</th><th>/s</th><th></th><th>KB/s</th></tr></thead><tbody></tbody></table>
+    <h2>Agent out, last 10 s</h2>
+    <table id="agentOut"><thead><tr><th>kind:type</th><th>/s</th><th></th><th>KB/s</th></tr></thead><tbody></tbody></table>
+  </div>
+  <script>
+    const WINDOW = 10;
+    const history = [];
+    const $ = (id) => document.getElementById(id);
+    const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; };
+    const fill = (id, rows) => {
+      const body = $(id).tBodies[0];
+      body.replaceChildren(...rows.map((cols) => { const tr = document.createElement('tr'); cols.forEach((c) => tr.append(cell(...[].concat(c)))); return tr; }));
+    };
+    // The last WINDOW records of a group, summed per name, busiest first.
+    const rows = (group, withMs) => {
+      const all = new Map();
+      for (const r of history.slice(-WINDOW)) {
+        for (const [k, e] of Object.entries(r[group])) {
+          const into = all.get(k) || { n: 0, ms: 0, bytes: 0 };
+          into.n += e.n; into.ms += e.ms; into.bytes += e.bytes; all.set(k, into);
+        }
+      }
+      const secs = Math.min(history.length, WINDOW) || 1;
+      return [...all].sort((a, b) => b[1].n - a[1].n).slice(0, 12).map(([k, e]) => [
+        k, (e.n / secs).toFixed(1), withMs ? (e.n ? e.ms / e.n : 0).toFixed(2) : '', (e.bytes / 1024 / secs).toFixed(1),
+      ]);
+    };
+    const draw = () => {
+      const c = $('chart'), g = c.getContext('2d');
+      const style = getComputedStyle(document.body);
+      g.clearRect(0, 0, c.width, c.height);
+      const line = (values, color, top) => {
+        g.strokeStyle = color; g.beginPath();
+        values.forEach((v, i) => { const x = (i / 119) * c.width, y = c.height - 3 - Math.min(1, v / top) * (c.height - 6); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+        g.stroke();
+      };
+      const loop = history.map((r) => r.loop.p99);
+      const cpu = history.map((r) => r.metrics.reduce((n, m) => n + m.cpu, 0));
+      line(loop, style.getPropertyValue('--hot'), Math.max(20, ...loop));
+      line(cpu, style.getPropertyValue('--ok'), Math.max(50, ...cpu));
+    };
+    window.perf.onTick((r) => {
+      history.push(r); if (history.length > 120) history.shift();
+      $('empty').hidden = true; $('main').hidden = false;
+      const total = r.metrics.reduce((n, m) => n + m.cpu, 0);
+      $('p99').textContent = r.loop.p99.toFixed(1); $('p99').className = 'big' + (r.loop.p99 > 30 ? ' hot' : '');
+      $('max').textContent = r.loop.max.toFixed(1); $('cpu').textContent = total.toFixed(1);
+      fill('procs', r.metrics.slice().sort((a, b) => b.cpu - a.cpu).map((m) => {
+        const cls = m.self ? 'self' : m.cpu > 10 ? 'hot' : '';
+        return [[m.type + (m.self ? ' (this window)' : ''), cls], [String(m.pid), cls], [m.cpu.toFixed(1), cls], [m.memMB.toFixed(0), cls]];
+      }));
+      fill('ipcIn', rows('ipcIn', true)); fill('ipcOut', rows('ipcOut', false));
+      fill('agentIn', rows('agentIn', false)); fill('agentOut', rows('agentOut', false));
+      draw();
+    });
+  </script>
+</body>
+</html>

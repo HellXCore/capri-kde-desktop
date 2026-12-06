@@ -22,7 +22,7 @@ const RULES = [
   {
     id: 'R2',
     forbid: /require\((['"])electron\1\)/,
-    allow: [/^src\/main\/app\//, /^src\/main\/main\.js$/, /^src\/(settings-)?preload\.js$/],
+    allow: [/^src\/main\/app\//, /^src\/main\/main\.js$/, /^src\/(settings-|profile-)?preload\.js$/],
   },
   {
     id: 'R3',

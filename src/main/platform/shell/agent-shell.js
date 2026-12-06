@@ -280,7 +280,7 @@ function createAgentShell({
         reported = payload.caps;
         live = true;
         // The backend's own health word (its watch may still be starting) is not the handshake's
-+       // to clear: only a health event, or the supervisor leaving 'ready', resets it.
+        // to clear: only a health event, or the supervisor leaving 'ready', resets it.
         wish.replay(post);
         armBeat();
         const was = sup.state();
