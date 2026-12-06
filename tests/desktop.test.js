@@ -62,7 +62,10 @@ function fakeLauncher() {
           seen.hello = msg.payload;
           const caps = createBackend(selectBackend(msg.payload.env)).describe();
           peer.send(encode({ kind: 'evt', type: 'ready', payload: { proto: 1, caps } }));
-        } else if (msg.kind === 'cmd') seen.cmds.push(msg);
+        } else if (msg.kind === 'cmd') {
+          seen.cmds.push(msg);
+          if (msg.type === 'shutdown') peer.close(); // a real agent lets go when told to stop
+        }
       });
       return { transport: host, kill() { host.close(); } };
     },
@@ -338,7 +341,7 @@ function x11Harness(t) {
       },
       clock, log: silentLog, exec: tools(fixture),
       backends: { x11: () => createX11Backend({ preferTools: true }) },
-      onExit: () => {},
+      onExit: () => child.emit('exit', 0), // a real child's let-go is an exit the host's channel sees
     });
     child.postMessage = (m) => { sent.push(m); deliver(m); };
     child.kill = () => { void agent.stop(); };

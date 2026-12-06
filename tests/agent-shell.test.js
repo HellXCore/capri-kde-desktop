@@ -6,14 +6,14 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createAgentShell } = require('../src/main/platform/shell/agent-shell');
+const { createAgentShell, SHUTDOWN_GRACE_MS } = require('../src/main/platform/shell/agent-shell');
 const { createFakeClock } = require('./fakes/fake-clock');
 const { memoryLauncher } = require('./fakes/agent-launcher');
 const { memoryPair } = require('../src/main/platform/agent/transport/memory');
 const { encode } = require('../src/main/platform/agent/protocol');
 const { CAPS } = require('./fakes/agent-fake');
 const { ENV, DISPLAY } = require('./fakes/agent-messages');
-const { recordingLog } = require('./fakes/helpers');
+const { recordingLog, silentLog } = require('./fakes/helpers');
 
 const flush = () => new Promise((r) => setImmediate(r));
 const back = async (clock, ms = 250) => { clock.advance(ms); await flush(); await flush(); };
@@ -318,6 +318,74 @@ test('stop() is final: everything after it is refused with stopped', async () =>
   assert.equal(m.clock.pending, 0);
 });
 
+test('stop(): the agent is told to shut down, and the kill waits for its let-go', async () => {
+  const clock = createFakeClock();
+  const order = [];
+  const told = [];
+  const launcher = {
+    async start() {
+      const [host, far] = memoryPair();
+      far.onMessage((raw) => {
+        if (!raw || typeof raw !== 'object') return;
+        if (raw.type === 'hello') far.send(encode({ kind: 'evt', type: 'ready', payload: { proto: 1, caps: CAPS } }));
+        if (raw.type === 'shutdown') { told.push(raw); clock.setTimeout(() => far.close(), 200); } // lets go in 200 ms
+      });
+      host.onClose(() => order.push('closed'));
+      return { transport: host, kill: () => { order.push('kill'); host.close(); } };
+    },
+  };
+  const shell = createAgentShell({ launcher, entry: 'memory', env: ENV, expected: CAPS, clock, log: silentLog });
+  await shell.start();
+  let stopped = false;
+  const stopping = shell.stop().then(() => { stopped = true; });
+  await flush();
+  assert.equal(told.length, 1, 'the catalog shutdown was sent');
+  assert.equal(stopped, false, 'the agent is still letting go');
+  assert.deepEqual(order, [], 'nothing killed while the agent cleans up');
+  clock.advance(200);
+  await stopping;
+  assert.deepEqual(order, ['closed', 'kill'], 'the kill waits for the agent\'s own let-go');
+  assert.equal(clock.pending, 0); // the grace timer was dropped, not waited out
+});
+
+test('stop(): an agent that never lets go is killed after the grace, not held forever', async () => {
+  const clock = createFakeClock();
+  const kills = [];
+  const launcher = {
+    async start() {
+      const [host, far] = memoryPair();
+      // answers the handshake, then goes deaf: nothing it is told makes it let go
+      far.onMessage((raw) => {
+        if (raw && raw.type === 'hello') far.send(encode({ kind: 'evt', type: 'ready', payload: { proto: 1, caps: CAPS } }));
+      });
+      return { transport: host, kill: () => { kills.push(1); host.close(); } };
+    },
+  };
+  const shell = createAgentShell({ launcher, entry: 'wedged', env: ENV, expected: CAPS, clock, log: silentLog });
+  await shell.start();
+  let stopped = false;
+  const stopping = shell.stop().then(() => { stopped = true; });
+  await flush();
+  assert.equal(stopped, false, 'the grace is still running');
+  assert.deepEqual(kills, []);
+  clock.advance(SHUTDOWN_GRACE_MS - 1);
+  await flush();
+  assert.equal(stopped, false);
+  clock.advance(1);
+  await stopping;
+  assert.deepEqual(kills, [1]);
+  assert.equal(clock.pending, 0);
+});
+
+test('stop(): a channel already closed is not waited for', async () => {
+  const m = make();
+  await m.shell.start();
+  m.control('fake.exit'); // the agent let go on its own; the retry is armed
+  await flush();
+  await m.shell.stop();
+  assert.equal(m.clock.pending, 0); // no grace timer for a transport that is already gone
+});
+
 test('health says starting until the agent itself says ready; requests are refused meanwhile', async () => {
   const clock = createFakeClock();
   const [host] = memoryPair(); // nobody on the far end: hello is never answered
@@ -328,7 +396,9 @@ test('health says starting until the agent itself says ready; requests are refus
   await flush();
   assert.equal(shell.health.last().state, 'starting'); // was 'ready': the process being up is not the handshake
   await assert.rejects(shell.os.windows(), { code: 'agent-unavailable' });
-  await shell.stop();
+  const stopping = shell.stop();
+  clock.advance(SHUTDOWN_GRACE_MS); // nobody on the far end: the grace runs out, then the kill
+  await stopping;
   await assert.rejects(started, { code: 'stopped' });
   assert.equal(clock.pending, 0);
 });
@@ -361,7 +431,9 @@ test('an agent that never answers hello: the handshake deadline turns it into a 
   await flush();
   assert.equal(made.length, 2); // a fresh process, a fresh hello
   assert.equal(shell.health.last().state, 'starting');
-  await shell.stop();
+  const stopping = shell.stop();
+  clock.advance(SHUTDOWN_GRACE_MS); // both silent attempts are killed after their grace
+  await stopping;
   await assert.rejects(started, { code: 'stopped' });
   assert.equal(clock.pending, 0);
 });
@@ -387,7 +459,9 @@ test('the watch starting before ready: the shell stays degraded until the watch 
   far.send(encode({ kind: 'evt', type: 'health', payload: { state: 'ready' } }));
   await flush();
   assert.deepEqual(shell.health.last(), { state: 'ready' });
-  await shell.stop();
+  const stopping = shell.stop();
+  clock.advance(SHUTDOWN_GRACE_MS); // the stand-in peer never lets go on its own
+  await stopping;
   assert.equal(clock.pending, 0);
 });
 

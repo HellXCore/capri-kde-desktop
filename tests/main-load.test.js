@@ -133,7 +133,7 @@ function agentFork() {
         // the lock watch the agent owns now: its bus is the fake the quit must close
         screensaver: (onLock) => createScreensaver({ connect: async () => shared.bus, clock: shared.clock, log: { debug() {}, info() {}, warn() {}, error() {} }, onLock }),
       },
-      onExit: () => {},
+      onExit: () => child.emit('exit', 0),
     });
     child.postMessage = (m) => { shared.sent.push(m); deliver(m); };
     child.kill = () => { child.killed = (child.killed || 0) + 1; void agent.stop(); };

@@ -128,18 +128,21 @@ function main() {
         }) : null,
       });
       bridge.start().catch(() => {}); // intentional: a quit before the first listen is not an error
-      app.once('will-quit', () => { bridge.stop(); });
     }
     powerWatch = createPowerWatch({
       powerMonitor, shell: desktop.shell(),
       onChange: () => host.sendPower(), onRearm: () => desktop.ctl()?.rearm(),
     });
+  }).catch((err) => {
+    console.error(`[capri] startup failed: ${err?.stack || err}`);
+    app.exit(1);
   });
-  app.on('will-quit', () => {
+  app.once('will-quit', (event) => {
+    event?.preventDefault(); // quit again once the stops settle: the agent unloads its script first
     globalShortcut.unregisterAll();
     powerWatch?.stop();
-    desktop?.stop();
-    desktop?.close();
+    const cap = new Promise((r) => clock.setTimeout(r, 3000)?.unref?.()); // a wedged stop must never hold the quit
+    Promise.race([Promise.allSettled([desktop?.stop(), bridge?.stop()]), cap]).then(() => { desktop?.close(); app.quit(); });
   });
   app.on('window-all-closed', () => {});
 }

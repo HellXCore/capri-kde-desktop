@@ -34,6 +34,7 @@ const { createDesiredState } = require('./state');
 const REQUEST_TIMEOUT_MS = 5000;
 const BEAT_TIMEOUT_MS = 6000;
 const SCREENSHOT_TIMEOUT_MS = 30000;
+const SHUTDOWN_GRACE_MS = 1000; // how long a told-to-stop agent may take to let go before it is killed
 
 /** @param {string} code @param {string} msg @returns {Refusal} */
 const failure = (code, msg) => Object.assign(new Error(msg), { code });
@@ -105,6 +106,10 @@ function createAgentShell({
   /** @type {AgentHandle|null} */ let current = null;
   let live = false;              // the agent has said ready
   let done = false;              // stop() said once
+
+  /** @type {WeakSet<AgentHandle>} */
+  const severed = new WeakSet(); // handles whose transport already closed: no let-go to wait for
+  
   /** @type {Refusal|null} */ let fatal = null;
   /** @type {string|null} */ let agentReason = null; // the agent's own degraded reason
   /** @type {string|null} */ let why = null;         // the supervisor's last reason
@@ -337,7 +342,10 @@ function createAgentShell({
   const attach = (h) => {
     current = h;
     h.transport.onMessage(onMessage);
-    h.transport.onClose((reason) => { if (current === h) lost(reason || 'the transport closed'); });
+    h.transport.onClose((reason) => {
+      severed.add(h);
+      if (current === h) lost(reason || 'the transport closed');
+    });
     wish.hello(post);
     armHandshake();
   };
@@ -353,7 +361,19 @@ function createAgentShell({
       attach(h);
       return h;
     },
-    stop: async (h) => { h.transport.close(); h.kill(); },
+    stop: async (h) => {
+      // Let the agent clean up after itself. Tell it to stop and wait for its let-go,
+      // bounded — a wedged agent must never hold the quit or a restart.
+      if (!severed.has(h)) {
+        await /** @type {Promise<void>} */ (new Promise((resolve) => {
+          const timer = clock.setTimeout(resolve, SHUTDOWN_GRACE_MS);
+          h.transport.onClose(() => { clock.clearTimeout(timer); resolve(); });
+          try { h.transport.send(encode({ kind: 'cmd', type: 'shutdown', payload: {} })); } catch { /* intentional: the channel may already be severed */ }
+        }));
+      }
+      h.transport.close();
+      h.kill();
+    },
   });
   sup.on((state, reason) => {
     why = reason ?? null;
@@ -436,4 +456,4 @@ function createAgentShell({
   });
 }
 
-module.exports = { createAgentShell, REQUEST_TIMEOUT_MS, BEAT_TIMEOUT_MS };
+module.exports = { createAgentShell, REQUEST_TIMEOUT_MS, BEAT_TIMEOUT_MS, SHUTDOWN_GRACE_MS };
