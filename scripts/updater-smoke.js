@@ -44,8 +44,6 @@ function snapshot(out, version) {
 
   pkg.build = pkg.build || {};
   pkg.build.publish = [{ provider: 'generic', url: `http://127.0.0.1:${PORT}/` }];
-  delete pkg.build.mac;
-  delete pkg.build.win;
   pkg.build.linux = {
     target: [{ target: 'AppImage', arch: [process.arch] }],
   };

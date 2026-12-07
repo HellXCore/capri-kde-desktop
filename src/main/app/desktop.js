@@ -1,10 +1,8 @@
 'use strict';
 
-// The desktop assembly: the shell (the legacy adapters, or the platform agent behind
-// CAPRI_AGENT), the overlay window and its controller, the screens and the work areas, and the
-// subscriptions that keep the store, the overlay and the menu in step with what the platform
-// reports. The host (config broadcast, session facts, the stow command) is handed in as a
-// getter: it is assembled around this one, and only called once everything is up.
+// The desktop assembly: the shell over the platform agent, the overlay window and its controller,
+// the screens and the work areas, and the global shortcut. Nothing here guesses the environment:
+// the backend reports what this desktop can do, and the overlay follows that report.
 
 const path = require('node:path');
 const { createAgentShell } = require('../platform/shell/agent-shell');

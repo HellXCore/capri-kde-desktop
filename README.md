@@ -33,8 +33,8 @@
 
 ```
 [ PROTOCOL: INITIALIZED ]
-[ PROGRESS: 72% // SYSTEM_STABLE ]
-[ █████████████████░░░░░░░ ]
+[ PROGRESS: 90% // SYSTEM_STABLE ]
+[ █████████████████████░░ ]
 ```
 
 ---
@@ -64,11 +64,14 @@
 - [x] `[UI-05]` Window tracking, sitting on other windows
 - [x] `[UI-06]` Summon, jump to cursor
 - [x] `[UI-07]` CAPRI_AGY_HOOK
+- [x] `[UI-08]` Possess your windows
 - [x] `[NET-02]` Chat with an already installed Ollama or API provider
+- [x] `[SCR-02]` Tracking the mouse position, 
 - [x] `[SCR-04]` Capri is watching your desktop (Implement linux screenshot tools)
 - [x] `[SCR-05]` Game detecting
 - [x] `[SEC-06]` foreground-app detection, installed-app discovery/closing
-- [x] `[SEC-06]` Media keys
+- [x] `[SEC-07]` Secure password(API_KEYS) store throw kwallet
+- [x] `[SEC-08]` Media keys
 - [x] `[FILES-01]` File search
 - [x] `[FILES-05]` Opening folders
 - [x] `[INP-02]` CTRL+ALT+C
@@ -79,19 +82,16 @@
 - [ ] `[NET-01]` UNKNOWN_ERROR
 - [ ] `[NET-02]` Assistant hooks
 - [ ] `[SCR-01]` User detecting, tracking activity
-- [ ] `[SCR-02]` Tracking the mouse position, possess cursor with the eyes
 - [ ] `[SCR-03]` Following the mouse position
 - [ ] `[SCR-04]` Feel desktop load
 - [ ] `[AI-03]` Reminders
 - [ ] `[AI-01]` Claude co-work
+- [ ] `[CORP-03]` WAYLAND_ENVIRONMENT
 
 ### 🔴 NOT_IMPLEMENTED // QUEUED
 - [ ] `[BOOT-01]` Linux login startup
-- [ ] `[SEC-05]` Secure password(API_KEYS) store throw kwallet
-- [ ] `[UI-07]` Сaress capri
 - [ ] `[AI-02]` UNKNOWN_ERROR
 - [ ] `[CROSS-01]` UNKNOWN_ERROR
-- [ ] `[CORP-03]` WAYLAND_ENVIRONMENT
 
 ### ⚫ DEPRECATED // DROPPED
 - [ ] `[LEGACY-67]` WINDOWS_ENVIRONMENT
@@ -147,8 +147,8 @@ glitches, comments on every action, comes to find you when it needs your permiss
 [ PROTOCOL: INITIALIZED ]
 [ SELFTESTING.. ]
 [ -UNKNOWN_ERROR- ]
-[ PROGRESS: 72% // SYSTEM_STABLE ]
-[ █████████████████░░░░░░░ ]
+[ PROGRESS: 90% // SYSTEM_STABLE ]
+[ █████████████████████░░ ]
 ```
 
 - **When she starts**: she grabs your screen. Its edges crackle red, her left hand slams onto its edge, then her
@@ -591,46 +591,152 @@ If desktop is set to "Show animations: off", she sticks to fades.
 <summary>for developers</summary>
 
 ```
-hooks/capri-hook.js      run by Claude Code, reads the event on stdin and posts it to the app
-scripts/install-hooks.js adds / removes the hook in ~/.claude/settings.json
-tools/build-sprite.py    rebuilds the sprite from the original cut-out (Python + Pillow, only if you change it)
-tools/build-cutins.py    cuts the cut-ins and her faces out of frames of the show
-tools/build-intro.py     cuts her intro's close-ups out of their background, all the same way
-src/main/                Electron: full-screen transparent click-through window, tray, local HTTP bridge
-  ollama.js              her chat: the local model through Ollama, or one of its cloud models
-  apps.js                closing an app you asked her to close (after your click)
-src/main/linux           
-  apps-linux.js          implementing application opening and closure in Linux (apps.js)
-  baloo.js               implementing of file search in KDE Plasma (files.js)
-  dbus-mini.js           communication of protocol between kwin-bridge and kwin-windows
-  desktop-entires.js     an application list view in Linux
-  devices.js             plug-in device tracking in Linux
-  games.js               a list of running applications in Linux
-  kwin-bridge.js         data handler from the KWin module
-  kwin-windows.qml       KWin module
-  media.js               media keys control in Linux
-  screenshot.js          viewing screen content in Linux
-  x11.js                 Linux X11 window tracking
-  x11-input.js           Input region for the overlay on X11 / XWayland
-  x11-watch.js           where the other windows are (Windows only), so she can sit 
+hooks/                      run by the assistant she watches; they never get in its way
+  capri-hook.js             Claude Code: reads the event on stdin, posts it to the app
+  capri-codex-hook.js       Codex: its hook events translated into her vocabulary
+  capri-agy-hook.js         Antigravity: the same, plus the JSON reply it expects
+
+scripts/
+  install-hooks.js          adds / removes her hook in ~/.claude/settings.json
+  install-codex-hooks.js    the same in ~/.codex/hooks.json
+  install-hooks-agy.js      the same in ~/.gemini/config/hooks.json
+  demo.js, demo-sequence.js a fake session in her language, then the showcase
+  bench-idle.js             CPU / RSS / rAF / move latency, read from /proc
+  smoke-test.js             the packaged app's settings, exercised as a person would
+  x11-probe.js              the X11 backend against a real X server (Xvfb + openbox)
+  updater-smoke.js          two test builds and a loopback update feed
+  draft-release.js          the draft release, its assets and their update metadata
+  agent-spike/              the utilityProcess measurement behind
+
+tools/                      Python + Pillow, only when you change her art
+  build-sprite.py           rebuilds the sprite from the original cut-out
+  build-cutins.py           cuts the cut-ins and her faces out of frames of the show
+  build-intro.py            cuts her intro's close-ups out of their background
+  build-poses.py            keys, recolours and scales her pose drawings
+
+src/main/                   Electron, in four layers: app -> features -> core,
+                            and everything native behind platform/
+  main.js                   the composition root: assembly and life cycle, nothing else
+  core/                     pure: no Electron, no desktop, tested with plain objects
+    env.js                  the environment as facts — the only place these variables are read
+    geometry.js             the three coordinate spaces: global DIP, X pixels, overlay-local
+    ports.js                the vocabulary: DesktopShell, WindowsFrame, Capabilities, Clock
+    config.js               the config repository: defaults, atomic write, save / commit
+    store.js                the reactive store (config / session / ui slices)
+    validate.js             the schema kit every trust boundary speaks
+    supervisor.js           one component's life cycle: start, fail, backoff, retry, stop
+    secrets.js              API keys sealed through the session keyring, never in plain text
+    availability.js         what she can do right now: the report gated by the agent's
+    log.js                  a logger that stamps every line with its scope
+    views/                  pure projections: the tray menu, the settings, the renderer config
+  app/                      Electron adapters and wiring
+    desktop.js              the shell, the overlay, the screens and the work areas, assembled
+    overlay-window.js       Capri window: placement confirmed, input strategy, keyboard, rearm
+    agent-launcher.js       the one place the agent's process is created (utilityProcess)
+    ipc/registry.js         the one place ipcMain is touched: the sender's role and the schema
+    ipc/channels/           every channel as a declaration (overlay, chat, look, apps, ...)
+    ipc/handlers.js         the handler bodies, wired only through the registry
+    host.js                 what the windows are told, and what their actions do
+    features.js             the feature factories, assembled and handed their world
+    tray.js                 the tray icon and its menu (the template is core/views/tray.js)
+    hotkeys.js              Ctrl+Alt+C: the platform owns it, or Electron stands in
+    power.js                screen locked / asleep: the agent's lock facts and powerMonitor
+    capturer.js             desktopCapturer: the last method of the screenshot stack
+    protocol.js             the Capri:// scheme: Capri files, and your sound overrides
+    render.js               how her window is drawn: auto, OpenGL, or without the graphics card
+    memory.js               Capri chat memory across restarts
+    debug.js, profiler.js   the --dev HTTP routes; what main counts under --profile
+    demo.js, smoke.js       the demo playback; the --smoke-test run
+  features/                 her services, on the shell port and the store
+    bridge/                 the local HTTP bridge the hooks post to (supervised, retried)
+    chat/                   Capri conversation, its memory, the model catalog and its fallbacks
+    look/                   a picture of the screen, what her AI says about it, the CPU share
+    apps/                   opening and closing things, the launchables, media, file search
+    setup/                  getting her chat going: Ollama, a model, a key or an address
+    settings/               what the settings window may change, checked and saved strictly
+    updates/                what a status change tells the window, the menu and her
+  platform/                 everything native, behind one port (DesktopShell)
+    shell/agent-shell.js    the port over the agent's wire: pending requests, replay, health
+    shell/frames.js         the desktop as WindowsFrame, and the renderer's projection of it
+    shell/state.js          what the host wants, said again on every restart
+    shell/work-area.js      the usable area per display: the platform knows the panels
+    input/                  how her window takes the mouse: toggle (Wayland), XShape, passthrough
+    agent/                  a separate process: one wire, one backend, typed failures
+      agent-main.js         its entry: hello -> backend -> ready, coalesced events, a beat
+      protocol.js           the envelope, the catalog, one validation path in both directions
+      backends/index.js     which backend serves these facts (kwin / x11 / generic)
+      backends/*/geometry.js  the coordinate boundary: the watcher's pixels -> global DIPs
+      backends/kwin/        Plasma 6 on Wayland / XWayland
+        script/capri-windows.qml  inside KWin: every window, the pointer, the shortcut, her place
+        bridge.js           the session bus, the script's life, the polls and their answers
+        loader.js           the script written where KWin can read it, by its build hash
+        mailbox.js          the commands the script collects on its next Poll
+        payload.js          the script's JSON as a snapshot (pure, tested on recordings)
+      backends/x11/         a real X11 session
+        watch.js            the poll loop; ewmh.js parses the tools, native.js reads libX11
+        shape.js            the overlay's exact input shape (XShape ShapeInput, through koffi)
+      backends/generic/     what this desktop cannot do is simply absent
+      lib/dbus-mini.js      a minimal session-bus client, no dependencies
+      services/             OS services, the same whatever the backend
+        desktop-entries.js  the installed apps, from their .desktop files
+        apps.js             the open apps and closing one (never the desktop's own)
+        games.js            which game is in front, and the games in Steam's library
+        devices.js          removable drives and what you plugged in (/sys, /proc)
+        files.js, baloo.js  finding your files: the index first, a bounded walk otherwise
+        media.js            the player over MPRIS, the volume over PipeWire / PulseAudio
+        screenshot.js       spectacle, or the portal over D-Bus
+        screensaver.js      the screen lock, as the session's screensaver says it
+        terminal.js         a command in a terminal window of its own
+      transport/            the pipe: a utility process's port, a fork channel, memory (tests)
+  llm.js                    who she talks with: Ollama, any OpenAI-compatible server, Claude Code
+  ollama.js                 the local model through Ollama, or one of its cloud models
+  assistants.js             the assistant she watches, and where its hooks live
+  apps.js, launch.js        closing an app; opening one, a game, a file, a site, your music
+  files.js                  what she found and what she may open; screenshots kept with your pictures
+  setup.js                  Ollama woken up, a model fetched, an assistant run through it
+  updates.js                the update controller: check, download, install after a confirmation
+  settings-window.js        her settings window: an ordinary window, apart from the overlay
+  settings-patch.js         what it may change, checked key by key; settings-view.js binds the labels
+  lang.js, labels.js        which of her languages she speaks, and everything she says in them
+  power.js                  away and back: asleep, locked, and the unlock signal that was missed
+
 src/renderer/js/
-  sprite.js              WebGL shader: head tilt, mane flare, sitting, smears, afterimages, colors, glitch
-  acting.js              the exposure sheets: every move, drawing by drawing
-  capri.js               the character: stances, teleport, sitting, peeking, falling, thrown, other screens, sleep
-  fx.js                  shards, light columns, bolts, glyphs, speed lines, shockwaves, the satellite and the red light, possessed windows, the cut-ins, her intro
-  panel.js               the "transmission" panel, her faces, and the ticker
-  guide.js               her guide: the tutorials, going to things and pointing at them
-  brain.js               turns Claude events into lines and actions
-  mission.js             today's mission log, for her report card
-  chat.js                talking to her: the conversation, who she is, her answers coming in
-  reminders.js           reminders: reading them off your message, keeping them, when they come due
-  bond.js                how close she is to you, growing over time, and her jealousy of other AIs
-  look.js                she looks at your screen: asking first, the scan, what her AI says about it
-  pc.js                  your PC as she feels it: the processor, the battery, the network, USB sticks, games
-  files.js               finding your files, screenshots
-  lines.js               what she says (FR / EN / ES / PT / RU)
-  chip.js                her mask: while she sleeps, and bottom left when you put her away
-  voice.js               the sounds
+  app.js                    boot: what is loaded, and what is wired to what
+  sprite.js                 WebGL shader: head tilt, mane flare, sitting, smears, afterimages,
+                            colours, glitch — and her pose drawings (POSES), swapped in whole
+  acting.js                 the exposure sheets: every move, drawing by drawing
+  capri.js                  the character: stances, teleport, sitting, peeking, falling, thrown,
+                            lounging, other screens, sleep
+  fx.js                     shards, light columns, bolts, glyphs, speed lines, shockwaves, the
+                            satellite and the red light, possessed windows, the cut-ins, her intro
+  panel.js                  the "transmission" panel, her faces, and the ticker
+  guide.js                  her guide: the tutorials, going to things and pointing at them
+  brain.js                  turns the assistant's events into lines and actions
+  mission.js                today's mission log, for her report card
+  chat.js                   talking to her: the conversation, who she is, her answers coming in
+  reminders.js              reminders: reading them off your message, keeping them, when they come due
+  bond.js                   how close she is to you, growing over time, and her jealousy of other AIs
+  initiative.js             how much she speaks up on her own, and what she said lately
+  pause.js                  your screen locked or the computer asleep: what stops, what is kept
+  look.js                   she looks at your screen: asking first, the scan, what her AI says
+  pc.js                     your PC as she feels it: the processor, battery, network, USB sticks, games
+  custom.js                 making her yours: what she calls you, her persona, your lines, memories
+  setup.js                  setting up her chat with buttons, in her panel
+  settings.js               the settings window's page
+  lines.js                  what she says (FR / EN / ES / PT / RU)
+  chip.js                   her mask: while she sleeps, and bottom left when you put her away
+  voice.js                  the sounds
+  util.js                   frameIn (a drawing, not every refresh), tween, easing, reduced motion
+
+tests/                      node --test: no Electron and no desktop needed
+  arch/                     the layer rules as a ratchet — debt.json may only shrink
+  contract/                 one set of checks every shell and every pipe must pass
+  golden/                   answers pinned before a rewrite, so behaviour cannot drift
+  fakes/                    the bus, the clock, the shell, Electron, the recorded X output
+
+docs/
+  renderer-contract-rus.md  what main sends the overlay, pinned against the code
+  adding-a-backend-rus.md   how to add a backend, and when you should not
 ```
 
 To hack on it: `npm run dev` turns on debug routes on the bridge (`/debug/capture` saves a frame of the window to `captures/`,

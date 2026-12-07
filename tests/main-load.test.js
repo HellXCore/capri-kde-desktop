@@ -251,29 +251,6 @@ const powerListeners = () => Object.fromEntries(POWER.map((e) => [e, shared.powe
 const POWER_WATCHING = { suspend: 1, resume: 2, 'lock-screen': 1, 'unlock-screen': 2 };
 const POWER_AFTER_QUIT = { suspend: 0, resume: 1, 'lock-screen': 0, 'unlock-screen': 1 };
 
-test('the retired CAPRI_AGENT=0 flag is inert: the agent is still the only path', async (t) => {
-  const m = await make(t, { capriAgent: '0' });
-  assert.equal(shared.forkCalls, 1, 'the agent is forked regardless of the retired flag');
-  assert.equal(shared.agent.state(), 'ready');
-  assert.ok(m.lines.some(([, msg]) => /^\[capri\] display: wayland-generic \(wayland\/other, backend generic, /.test(msg)),
-    'the display line names the environment facts and the serving backend');
-  assert.ok(m.lines.some(([, msg]) => msg === '[capri] input: passthrough'), 'the input line names the port strategy');
-  assert.equal(shared.shortcuts.has(STOW), true, 'nobody owns the stow shortcut');
-  assert.equal(await healthIs(m.port, true), true, 'the hooks bridge is not listening');
-  assert.deepEqual(powerListeners(), POWER_WATCHING, 'the power watch is not listening');
-
-  await sweepTray();
-  assert.ok(shared.calls.relaunch >= 1 && shared.calls.quit >= 1, 'the render action never saved and restarted');
-
-  shared.appEvents.emit('will-quit');
-  await flush();
-  assert.equal(shared.shortcuts.size, 0, 'the shortcut outlived the quit');
-  assert.deepEqual(powerListeners(), POWER_AFTER_QUIT, 'the power watch outlived the quit');
-  assert.equal(await healthIs(m.port, false), true, 'the bridge port is still open');
-  assert.deepEqual(m.unhandled, []);
-  assert.equal(m.lines.some(([l, msg]) => l === 'error' && msg.includes('platform shell:')), false);
-});
-
 test('the default assembly: the screens reach the agent, the shortcut is owned, the quit kills it', async (t) => {
   const m = await make(t);
   assert.ok(m.lines.some(([, msg]) => /^\[capri\] display: wayland-generic \(wayland\/other, backend generic, /.test(msg)),
