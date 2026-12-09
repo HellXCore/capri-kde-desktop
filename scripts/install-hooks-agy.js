@@ -11,7 +11,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { scriptPath, ownRuntime } = require('./hook-command');
 
 const EVENTS = [
   'SessionStart',
@@ -33,24 +33,22 @@ function quoteIfNeeded(p) {
   return /\s/.test(p) ? `"${p}"` : p;
 }
 
-function hasNode() {
-  try {
-    return spawnSync('node', ['-v'], { windowsHide: true, timeout: 3000 }).status === 0;
-  } catch {
-    return false;
-  }
-}
-
 function hookCommand(eventType) {
-  const script = path.resolve(__dirname, '..', 'hooks', 'capri-agy-hook.js')
-    .replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+  const script = scriptPath(MARK);
   if (!process.versions.electron) {
     return `${quoteIfNeeded(process.execPath)} ${quoteIfNeeded(script)} ${eventType}`;
   }
-  if (hasNode()) {
-    return `node ${quoteIfNeeded(script)} ${eventType}`;
-  }
-  return `ELECTRON_RUN_AS_NODE=1 ${quoteIfNeeded(process.execPath)} ${quoteIfNeeded(script)} ${eventType}`;
+  const own = ownRuntime();
+  return own
+    ? `ELECTRON_RUN_AS_NODE=1 ${quoteIfNeeded(own)} ${quoteIfNeeded(script)} ${eventType}`
+    : `node ${quoteIfNeeded(script)} ${eventType}`;
+}
+
+function isStale() {
+  if (!status().installed) return false;
+  const entry = readSettings(settingsPath())[HOOK_KEY];
+  return EVENTS.some((event) => (entry[event] || []).flatMap((g) => g.hooks || [g])
+    .some((h) => h.command !== hookCommand(event)));
 }
 
 function readSettings(file) {
@@ -142,7 +140,7 @@ function status() {
   }
 }
 
-module.exports = { install, uninstall, status, EVENTS };
+module.exports = { install, uninstall, status, isStale, EVENTS };
 
 if (require.main === module) {
   const arg = process.argv[2];

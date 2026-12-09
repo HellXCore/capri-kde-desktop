@@ -28,4 +28,17 @@ function assistant(preference) {
   return { id, ...ASSISTANTS[id] };
 }
 
-module.exports = { ASSISTANTS, assistant, resolveAssistant };
+// Installed hooks follow the app: rewritten when they point to an old place (an update, a new
+// AppImage mount, node gone). Only hooks already installed are touched. One failure stops nothing.
+function refreshHooks({ assistants = ASSISTANTS, log = console } = {}) {
+  for (const { name, hooks } of Object.values(assistants)) {
+    try {
+      // the copies are refreshed by isStale() itself, which asks for the script's path
+      if (hooks.isStale()) hooks.install();
+    } catch (err) {
+      log.warn(`[capri] ${name} hooks not refreshed:`, err.message);
+    }
+  }
+}
+
+module.exports = { ASSISTANTS, assistant, resolveAssistant, refreshHooks };

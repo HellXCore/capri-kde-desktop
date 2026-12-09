@@ -11,7 +11,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { scriptPath, ownRuntime } = require('./hook-command');
 
 const EVENTS = [
   'SessionStart',
@@ -35,24 +35,18 @@ function settingsPath() {
   return path.join(base, 'settings.json');
 }
 
-function hasNode() {
-  try {
-    return spawnSync('node', ['-v'], { windowsHide: true, timeout: 3000 }).status === 0;
-  } catch {
-    return false;
-  }
+function hookCommand() {
+  const script = scriptPath(MARK);
+  const own = ownRuntime();
+  return own ? `ELECTRON_RUN_AS_NODE=1 "${own}" "${script}"` : `node "${script}"`;
 }
 
-// In the installed app (the .exe) the hook sits next to the app archive (asarUnpack), where
-// node can read it. With no node on the machine, Capri's own executable runs it as node.
-function hookCommand() {
-  const script = path.resolve(__dirname, '..', 'hooks', 'capri-hook.js')
-    .replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`)
-    .replace(/\\/g, '/');
-  if (process.versions.electron && !hasNode()) {
-    return `ELECTRON_RUN_AS_NODE=1 "${process.execPath.replace(/\\/g, '/')}" "${script}"`;
-  }
-  return `node "${script}"`;
+// Installed, but pointing somewhere else than where an install would point today.
+function isStale() {
+  if (!status().installed) return false;
+  const command = hookCommand();
+  return Object.values(readSettings(settingsPath()).hooks).flat().filter(isCapriGroup)
+    .some((g) => g.hooks.some((h) => String(h.command || '').includes(MARK) && h.command !== command));
 }
 
 function readSettings(file) {
@@ -133,7 +127,7 @@ function status() {
   }
 }
 
-module.exports = { install, uninstall, status, EVENTS };
+module.exports = { install, uninstall, status, isStale, EVENTS };
 
 if (require.main === module) {
   const arg = process.argv[2];

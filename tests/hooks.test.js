@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
@@ -10,6 +11,7 @@ const { configure, EVENTS } = require('../scripts/install-codex-hooks');
 const { withHermeticHooksEnv, silentLog } = require('./fakes/helpers');
 
 const realClock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
+const root = path.join(__dirname, '..');
 
 function invoke(script, input, port) {
   return new Promise((resolve, reject) => {
@@ -106,6 +108,37 @@ test('hook exits silently when Capri is unavailable', async () => {
   const port = server.address().port;
   await new Promise((resolve) => server.close(resolve));
   await invoke('capri-codex-hook.js', JSON.stringify({ hook_event_name: 'Stop' }), port);
+});
+
+test('hooks: without node every installer falls back to the app, and stale commands are seen', (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-fix-'));
+  const saved = { ...process.env };
+  t.after(() => { process.env = saved; delete process.versions.electron; fs.rmSync(home, { recursive: true, force: true }); });
+  Object.assign(process.env, { PATH: '/nonexistent', CLAUDE_CONFIG_DIR: `${home}/c`, CODEX_HOME: `${home}/x`, AGY_CONFIG_DIR: `${home}/a` });
+  Object.defineProperty(process.versions, 'electron', { value: '44.0.0', configurable: true });
+  for (const name of ['install-hooks', 'install-codex-hooks', 'install-hooks-agy']) {
+    const m = require(`../scripts/${name}`);
+    const install = () => (m.configure ? m.configure() : m.install());
+    install();
+    const { file } = m.status();
+    assert.match(fs.readFileSync(file, 'utf8'), /ELECTRON_RUN_AS_NODE=1/, name);
+    assert.equal(m.isStale(), false, name);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll(path.join(root, 'hooks'), '/tmp/.mount_old/hooks'));
+    assert.equal(m.isStale(), true, name);
+    install();
+    assert.equal(m.isStale(), false, name);
+  }
+});
+
+test('hooks: the published copies run on their own', (t) => {
+  const { publish, scriptPath, FILES } = require('../scripts/hook-command');
+  const to = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-copy-'));
+  t.after(() => fs.rmSync(to, { recursive: true, force: true }));
+  const from = path.join(root, 'hooks');
+  publish(from, to);
+  assert.deepEqual(fs.readdirSync(to).sort(), [...FILES].sort());
+  assert.equal(scriptPath('capri-hook.js', { appImage: true, from, to }), path.join(to, 'capri-hook.js'));
+  require(path.join(to, 'capri-codex-hook.js')); // its require of capri-hook.js resolves
 });
 
 test('Codex onboarding, guide, and chat use Codex in every language; Claude text is preserved', async () => {

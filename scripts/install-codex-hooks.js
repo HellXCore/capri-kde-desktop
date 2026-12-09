@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { scriptPath, ownRuntime } = require('./hook-command');
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'Stop', 'SessionEnd', 'Interrupt', 'PreCompact', 'SubagentStart', 'SubagentStop'];
 const MARK = 'capri-codex-hook.js';
 
@@ -22,6 +23,19 @@ function status() {
   } catch (err) {
     return { file, installed: false, events: [], error: err.message };
   }
+}
+
+function hookCommand() {
+  const script = scriptPath(MARK);
+  const own = ownRuntime();
+  return own ? `ELECTRON_RUN_AS_NODE=1 "${own}" "${script}"` : `node "${script}"`;
+}
+
+function isStale() {
+  if (!status().events.length) return false;
+  const command = hookCommand();
+  return Object.values(JSON.parse(fs.readFileSync(settingsPath(), 'utf8')).hooks).flat()
+    .some((g) => g?.hooks?.some((h) => String(h?.command || '').includes(MARK) && h.command !== command));
 }
 
 function configure(uninstall = false) {
@@ -46,9 +60,7 @@ function configure(uninstall = false) {
     });
     if (!settings.hooks[event].length) delete settings.hooks[event];
   }
-  const script = path.resolve(__dirname, '..', 'hooks', MARK)
-    .replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`).replace(/\\/g, '/');
-  const command = `node "${script}"`;
+  const command = uninstall ? '' : hookCommand(); // removing needs no copy and no runtime
   if (!uninstall) {
     for (const event of EVENTS) {
       settings.hooks[event] ||= [];
@@ -65,7 +77,7 @@ function configure(uninstall = false) {
   return { file, command };
 }
 
-module.exports = { configure, EVENTS, status, install: () => configure(), uninstall: () => configure(true) };
+module.exports = { configure, EVENTS, status, isStale, install: () => configure(), uninstall: () => configure(true) };
 if (require.main === module) {
   try {
     const uninstall = process.argv.includes('--uninstall');

@@ -14,7 +14,7 @@ const { createSetup } = require('../features/setup');
 const { createSettings } = require('../features/settings');
 const { createUpdates } = require('../features/updates');
 const { isReleasePage } = require('../updates');
-const { ASSISTANTS } = require('../assistants');
+const { ASSISTANTS, refreshHooks } = require('../assistants');
 const { LANGS } = require('../labels');
 const llm = require('../llm');
 const ollama = require('../ollama');
@@ -77,6 +77,9 @@ function createFeatures({
     assistant: host.activeAssistant, hooks: host.activeHooks, host: callbacks,
   });
   llm.restoreClaude(memory.read().claude);
+  // never from a checkout: it would repoint the installed app's hooks at the sources
+  if (app.isPackaged && !smoke) refreshHooks();
+
   if (!smoke) {
     chat.refreshModels(); // for her menu's model list
     setTimeout(() => launch.launchables().catch(() => {}), 20000); // what she can open, before you ask
