@@ -61,10 +61,18 @@ function createX11Backend({ preferTools = false, nativeFactory, shapeFactory = c
 
   return {
     id: 'x11',
-    describe: describeX11,
+    // without a shape the window would take every click: say passthrough instead
+    describe: () => {
+      const caps = describeX11();
+      if (shapeWarned) caps.overlay.input = 'passthrough';
+      return caps;
+    },
     /** @param {BackendContext} c */
     async start(c) {
       ctx = c;
+      shape = shapeFactory({ log: c.log });
+      shapeWarned = !shape;
+      if (!shape) c.log.warn('x11: the exact input shape cannot be had here; the overlay lets clicks through');
       const watch = createX11Watch({
         exec: c.exec,
         clock: c.clock,

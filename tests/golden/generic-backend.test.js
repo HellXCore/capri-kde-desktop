@@ -17,7 +17,7 @@ const base = {
 };
 const GOLDEN = {
   wayland: { ...base, screenshot: ['portal'] },
-  xwayland: { ...base, screenshot: ['capturer'], overlay: { ...base.overlay, input: 'xshape' } },
+  xwayland: { ...base, screenshot: ['capturer'] }, // passthrough: this backend sets no input shape
   x11: { ...base, screenshot: ['capturer'] },
   none: { ...base, screenshot: [] },
 };

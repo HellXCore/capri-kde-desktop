@@ -6,8 +6,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { selectBackend, createBackend, BACKENDS } = require('../src/main/platform/agent/backends');
+const { selectBackend, createBackend, describeFor, BACKENDS } = require('../src/main/platform/agent/backends');
 const { createGenericBackend } = require('../src/main/platform/agent/backends/generic');
+
+const env = (server, desktop) => ({ server, desktop, plasma: desktop === 'kde' ? 6 : null, ozone: null, kwinUnits: 'system' });
 
 // [server, desktop, plasma, id]
 const TABLE = [
@@ -24,6 +26,12 @@ const TABLE = [
   ['none', 'other', null, 'generic'],
   ['wayland', 'other', 6, 'kwin'],       // a pure function reads the fact it is given
 ];
+
+test('expected overlay input follows the real environment', () => {
+  assert.equal(describeFor(env('xwayland', 'kde')).overlay.input, 'xshape');
+  assert.equal(describeFor(env('wayland', 'kde')).overlay.input, 'toggle');
+  assert.equal(describeFor(env('xwayland', 'gnome')).overlay.input, 'passthrough');
+});
 
 test('selectBackend: the whole table, under every ozone flag', () => {
   for (const [server, desktop, plasma, want] of TABLE) {

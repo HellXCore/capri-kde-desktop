@@ -6,9 +6,9 @@
 // backend this build does not carry is a typed refusal, never a silent fallback: the host expected
 // the same one, and a mismatch must be visible rather than papered over.
 
-const { createGenericBackend } = require('./generic');
-const { createX11Backend } = require('./x11');
-const { createKwinBackend } = require('./kwin');
+const { createGenericBackend, describeGeneric } = require('./generic');
+const { createX11Backend, describeX11 } = require('./x11');
+const { createKwinBackend, describeKwin } = require('./kwin');
 
 /** @typedef {import('../../../core/env').EnvFacts} EnvFacts */
 /** @typedef {import('../../../core/ports').Capabilities} Capabilities */
@@ -64,4 +64,15 @@ function createBackend(id, factories = BACKENDS) {
   return make();
 }
 
-module.exports = { selectBackend, createBackend, BACKENDS };
+/**
+ * What the selected backend is expected to offer, from the facts alone: the host needs it before
+ * the agent is up, and a backend that has not started has no facts to describe itself with.
+ * @param {EnvFacts} env @returns {Capabilities}
+ */
+function describeFor(env) {
+  const id = selectBackend(env);
+  if (id === 'kwin') return describeKwin(env);
+  return id === 'x11' ? describeX11() : describeGeneric(env);
+}
+
+module.exports = { selectBackend, createBackend, describeFor, BACKENDS };

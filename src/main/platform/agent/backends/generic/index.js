@@ -2,10 +2,8 @@
 
 // Tier 2 as data: what this desktop cannot do is simply absent from the report, and the report is
 // the same on every desktop that lands here. There is no watcher to start and no bus to hold. The
-// overlay is seen, not clicked (passthrough), except on XWayland, where the exact input shape is
-// possible — the shape service itself arrives with the X11 backend; until then the zones command
-// is the no-op it is here. The commands the host sends regardless of capabilities are accepted as
-// no-ops; a request for anything else is a typed refusal, never a pretend success.
+// // overlay is seen, not clicked (passthrough), XWayland included: this backend sets no input
+// shape, so promising one would leave a window that takes every click.
 
 /** @typedef {import('../../../../core/env').EnvFacts} EnvFacts */
 /** @typedef {import('../../../../core/ports').Capabilities} Capabilities */
@@ -17,7 +15,6 @@ const SCREENSHOT = { wayland: ['portal'], xwayland: ['capturer'], x11: ['capture
 
 /** @param {EnvFacts} env @returns {Capabilities} */
 function describeGeneric(env) {
-  const xwayland = env.server === 'xwayland';
   return {
     tier: 2,
     backend: 'generic',
@@ -26,7 +23,7 @@ function describeGeneric(env) {
     apps: { list: false, close: false },
     hotkey: false,
     screenshot: [...SCREENSHOT[env.server]],
-    overlay: { place: 'client', stacking: 'client', focus: 'client', input: xwayland ? 'xshape' : 'passthrough' },
+    overlay: { place: 'client', stacking: 'client', focus: 'client', input: 'passthrough' },
   };
 }
 

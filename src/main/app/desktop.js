@@ -6,7 +6,7 @@
 
 const path = require('node:path');
 const { createAgentShell } = require('../platform/shell/agent-shell');
-const { selectBackend, createBackend } = require('../platform/agent/backends');
+const { describeFor } = require('../platform/agent/backends');
 const { createWorkArea, overlayAreaFor } = require('../platform/shell/work-area');
 const { toRendererPayload } = require('../platform/shell/frames');
 const { createOverlayController } = require('./overlay-window');
@@ -96,7 +96,7 @@ function createDesktop({
 
   function createOverlay() {
     // expected only pins backend+tier at the handshake; the agent's own report wins after ready.
-    const expected = createBackend(selectBackend(envFacts)).describe();
+    const expected = describeFor(envFacts);
     desktopShell = createAgentShell({
       // The utility launcher is Electron's API (R2): required only when none was injected, so this
       // assembly loads and runs under node --test with a fake launcher.
@@ -180,6 +180,10 @@ function createDesktop({
     desktopShell.health.subscribe((h) => {
       if (h.state !== 'ready') return;
       refreshWorkAreas(); // the platform may know the work area better once it is up
+      // The agent could not shape her window after all: seen, not clicked, never in the way.
+      if (overlayCtl?.inputKind() === 'xshape' && desktopShell.caps().overlay.input === 'passthrough') {
+        overlay?.setIgnoreMouseEvents(true);
+      }
       // Native Wayland: her window takes the mouse only while the pointer is said to be over
       // her; if it never is, nothing reaches her, and the log says why that may be.
       if (desktopShell.caps().overlay.focus === 'compositor' && overlayCtl?.inputKind() === 'toggle') {

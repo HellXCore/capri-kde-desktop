@@ -20,6 +20,8 @@ const { memoryPair } = require('../src/main/platform/agent/transport/memory');
 const { encode } = require('../src/main/platform/agent/protocol');
 const { silentLog } = require('./fakes/helpers'); 
 
+const env = (server, desktop) => ({ server, desktop, plasma: desktop === 'kde' ? 6 : null, ozone: null, kwinUnits: 'system' });
+
 // The recorded fixtures above as the old parser and the old adapter read them.
 // Window ids in hex — the numbers the fixtures print.
 const ROOT_INFO = {
@@ -272,6 +274,13 @@ test('shape: toDevice drops empties and covers the edges', () => {
 
 // ---------- the backend: report, commands, frames over the protocol ----------
 
+test('backend: the x11 with no input shape says passthrough once started', async () => {
+  const b = createX11Backend({ preferTools: true, shapeFactory: () => null });
+  await b.start({ env: env('x11', 'other'), exec: async () => '', clock: { now: Date.now, setTimeout, clearTimeout, setInterval, clearInterval }, log: { debug() {}, warn() {}, info() {}, error() {} }, identity: () => ({}), emit() {}, displays: () => [] });
+  assert.equal(b.describe().overlay.input, 'passthrough');
+  await b.stop();
+});
+
 test('backend: the x11 report is the tier-1 fact; commands are typed', async () => {
   const caps = describeX11();
   assert.equal(caps.backend, 'x11');
@@ -361,7 +370,7 @@ test('frames: the agent backend equals the frozen LegacyShell feed on the same f
   await backend.stop();
 });
 
-// ---------- scenarios transferred from the legacy watcher suite (D4) ----------
+// ---------- scenarios transferred from the legacy watcher suite ----------
 
 test('watch: a window closing between the two calls is left out, not fatal', async () => {
   const h = watchHarness();

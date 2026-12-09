@@ -101,9 +101,18 @@ function createKwinBackend({ connect, scriptDir, shapeFactory = createShape, env
   return {
     id: 'kwin',
     // before start there are no facts yet: the native row, the default strategy
-    describe: () => describeKwin(facts || { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null, kwinUnits: 'system' }),
+    describe: () => {
+      const caps = describeKwin(facts || { server: 'wayland', desktop: 'kde', plasma: 6, ozone: null, kwinUnits: 'system' });
+      if (shapeWarned) caps.overlay.input = 'passthrough';
+      return caps;
+    },
     /** @param {BackendContext} c */
     async start(c) {
+      if (c.env.server === 'xwayland') {
+        shape = shapeFactory({ log: c.log });
+        shapeWarned = !shape;
+        if (!shape) c.log.warn('kwin: the exact input shape cannot be had here; the overlay lets clicks through');
+      }
       ctx = c;
       facts = c.env;
       // The scaling policy is a fact from hello (core/env.js reads the knob); the process env
