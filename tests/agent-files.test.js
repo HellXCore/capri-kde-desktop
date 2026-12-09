@@ -12,7 +12,10 @@ const path = require('node:path');
 const { createFiles } = require('../src/main/platform/agent/services/files');
 const { createServices } = require('../src/main/platform/agent/services');
 const { createFakeClock } = require('./fakes/fake-clock');
+const { encode } = require('../src/main/platform/agent/protocol');
 const { silent } = require('./fakes/helpers');
+
+const root = path.join(__dirname, '..');
 
 function home(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capri-files-'));
@@ -38,6 +41,13 @@ function watchedFs(walks) {
     promises: { ...fs.promises, readdir: async (p, o) => { walks.push(p); return fs.promises.readdir(p, o); } },
   };
 }
+
+test('every file kind chat can ask for passes the agent protocol at once', () => {
+  const src = fs.readFileSync(path.join(root, 'src/renderer/js/chat.js'), 'utf8');
+  const types = new Function(`return ${src.match(/const FILE_TYPES = (\[[\s\S]*?\n\]);/)[1]}`)();
+  const exts = [...new Set(types.flatMap(([, e]) => e))];
+  assert.doesNotThrow(() => encode({ kind: 'req', type: 'os.search', id: 1, payload: { query: 'a', exts } }));
+});
 
 test('files: no index is the walk, not nothing; junk is never handed back', async (t) => {
   const dir = home(t);

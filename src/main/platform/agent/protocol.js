@@ -7,6 +7,7 @@
 // validated on entry and refused as a whole when it fails — never repaired field by field.
 
 const { v, ValidationError } = require('../../core/validate');
+const { SEARCH_EXTS } = require('../../core/limits');
 
 const PROTO = 1;
 
@@ -143,7 +144,7 @@ const CATALOG = Object.freeze(/** @type {Record<string, Entry>} */ ({
   'os.launchables': { kind: 'req', dir: 'host-to-agent', payload: empty },
   'os.launch': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ id: v.str({ max: 300 }) }) },
   'os.media': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ action: v.oneOf(['play', 'pause', 'next', 'previous', 'volup', 'voldown', 'mute']) }) },
-  'os.search': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ query: v.str({ max: 300 }), exts: v.arr(v.str({ max: 16 }), { max: 8 }) }) },
+  'os.search': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ query: v.str({ max: 300 }), exts: v.arr(v.str({ max: SEARCH_EXTS.length }), { max: SEARCH_EXTS.max }) }) },
   'os.screenshot': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ display, multi: v.bool() }) },
   'os.terminal': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ command: v.arr(v.str({ max: 300 }), { max: 32 }) }) },
   'control.closeApps': { kind: 'req', dir: 'host-to-agent', payload: v.obj({ names: v.arr(v.str({ max: 200 }), { max: 64 }), force: v.bool() }) },

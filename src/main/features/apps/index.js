@@ -40,7 +40,10 @@ function createApps({ shell, apps, launch, files, host }) {
       if (!q) return false;
       return host.openExternal(`https://www.google.com/search?q=${encodeURIComponent(q)}`).then(() => true, () => false);
     },
-    searchFiles: (/** @type {any} */ query) => files.search(query).catch(() => []),
+    searchFiles: (/** @type {any} */ query) => files.search(query).catch((/** @type {any} */ err) => {
+      console.warn('[capri] file search failed:', err?.message ?? err);
+      return [];
+    }),
     openFile: (/** @type {{ file: string, reveal: boolean }} */ request) => files.open(String(request.file), { reveal: Boolean(request.reveal) }).then(() => true, () => false),
     screenshot: () => files.screenshot().catch(() => null),
   };
