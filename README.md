@@ -748,16 +748,14 @@ can click an item of it).
 
 ## Credits and rights
 
-* [mochiiwoffy](https://github.com/mochiiwuff/) — author of the original [Windows version](https://github.com/mochiiwuff/capri-desktop).
+* [mochiiwoffy](https://github.com/mochiiwuff/) — original author of the [Windows version](https://github.com/mochiiwuff/capri-desktop).
 * [Libes6](https://github.com/Libes6/) — developer of the [Multiplatform fork](https://github.com/Libes6/capri-desktop).
 * The Muse & Construct: Capri — for breaking into our desktops, glitching under XWayland, the heap of errors under Wayland, and keeping us company while Claude Code does the heavy lifting.
 
-Capri / Project Capricorn, Cyberpunk and Cyberpunk: Edgerunners belong to CD PROJEKT RED, Studio Trigger and Netflix.
-This is a non-commercial fan project with no affiliation. The character images in `assets/capri/` come from frames of
-the show, a fan-made cut-out and fan art (her intro's close-ups); they are **not** covered by the code's license.
-If a rights holder wants them removed, open an issue.
+* Capri / Project Capricorn, Cyberpunk and Cyberpunk: Edgerunners belong to CD PROJEKT RED, Studio Trigger and Netflix.
+This is a non-commercial fan project with no affiliation.
 
-**License: free, never for sale.** The code is under the [PolyForm Noncommercial License 1.0.0](LICENSE): you can use
+**License: free, never for sale.** The code is under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): you can use
 her, change her and share what you made, for free. Selling Capri, or anything made from her code (keys, subscriptions,
 paid access, paid orders), is not allowed. Versions up to 0.4.3 were under the MIT License.
 
