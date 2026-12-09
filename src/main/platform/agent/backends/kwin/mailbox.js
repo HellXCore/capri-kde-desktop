@@ -1,10 +1,10 @@
 'use strict';
 
-// The command mailbox (ADR-006): the script cannot take incoming D-Bus calls, it collects
-// what waits for it on its next Poll. Each command carries an id and a time-to-live. The
-// Poll that hands it over marks it delivered; the script's NEXT Poll confirms it — the
-// script runs the commands synchronously before it polls again, so a second Poll is proof
-// they ran. A command whose ttl runs out before any Poll takes it is dropped, not delivered
+// The script cannot take incoming D-Bus calls, it collects what waits for it on its next Poll.
+// Each command carries an id and a time-to-live. The poll that hands it over marks it delivered;
+// the script's NEXT Poll confirms it — the script runs the commands synchronously before 
+// it polls again , so a second Poll is proof they ran.
+// A command whose ttl runs out before any Poll takes it is dropped, not delivered
 // late: the host's desired state is replayed after a restart anyway.
 
 /** @typedef {{ op: 'focus', on: boolean } | { op: 'close', pids: number[] } | { op: 'workArea' }} Command */

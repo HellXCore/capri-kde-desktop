@@ -152,7 +152,6 @@ test('a pure function: the same input gives the same facts, the env object is le
   assert.deepEqual(detectEnv({ env, ozone: null, electronMajor: 44 }), a);
 });
 
-// Moved here from main-flags.test.js: the composition the agent applies to these facts (ADR-002).
 test('the backend these facts select: kwin only on Plasma 6 Wayland/XWayland', () => {
   const wl = { XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0', KDE_SESSION_VERSION: '6' };
   const cases = [

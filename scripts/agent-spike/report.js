@@ -27,7 +27,6 @@ function firstFailure(run) {
 }
 
 /**
- * The pre-committed decision rule (docs/adr/011-agent-spike.md):
  *   suitable     — some utilityProcess run passes with a packaged entry;
  *   unsuitable   — every utilityProcess run failed while fork passed the same
  *                  environment: the launcher is at fault, fork is the fallback;

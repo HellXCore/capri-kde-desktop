@@ -1,8 +1,8 @@
 'use strict';
 
-// The one place the platform agent's process is created (R2: utilityProcess is Electron's API).
+// The one place the platform agent's process is created.
 // The shell only sees a Transport and a kill switch, so the same shell runs against a forked child
-// in tests (tests/fakes/agent-launcher.js) and against a utility process here — ADR-011: the entry
+// in tests (tests/fakes/agent-launcher.js) and against a utility process here. The entry
 // stays inside app.asar, no fork fallback in prod.
 //
 // Electron's UtilityProcess is a child process with a different spelling: postMessage instead of
