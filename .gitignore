@@ -11,3 +11,4 @@ repomix.config.json
 .repomixignore
 capricorn-repomix-output.md
 docs/bench/
+tests/visual/golden/trace/

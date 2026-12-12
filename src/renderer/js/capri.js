@@ -41,10 +41,12 @@ const INK = [0.08, 0.06, 0.11];
 const RED = [1, 0.13, 0.32];
 
 export class Capri {
-  constructor({ root, canvas, image, poses = {}, fx, voice }) {
+  // sprite and alphaMap are injected by tests that have no WebGL or canvas: sprite is anything with
+  // draw(p), use(name) and resize(scale); alphaMap is her silhouette's RGBA bytes (see buildAlphaMap)
+  constructor({ root, canvas, image, poses = {}, fx, voice, sprite = null, alphaMap = null }) {
     this.root = root;
     this.canvas = canvas;
-    this.sprite = new SpriteRenderer(canvas, image, poses);
+    this.sprite = sprite ?? new SpriteRenderer(canvas, image, poses);
     this.fx = fx;
     this.voice = voice;
 
@@ -124,7 +126,7 @@ export class Capri {
     this.onCross = null;  // async (side, at) => moves her window over to it: { y } there, or null
     this.onScreenOf = null; // async (cursor) => her window moved to the screen the pointer is on: the pointer there
 
-    this.alphaMap = this.buildAlphaMap(image);
+    this.alphaMap = alphaMap ?? this.buildAlphaMap(image);
     this.poseMaps = buildPoseMaps(poses);
     this.hull = buildHull(this.alphaMap);
     this.setScale(this.scale);
