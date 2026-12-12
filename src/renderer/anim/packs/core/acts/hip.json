@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "hip",
+  "group": "stances (looping)",
+  "note": [
+    "floating, her hand on her hip and her weight on one leg: slower than \"stand\", she's in no hurry"
+  ],
+  "loop": true,
+  "draw": "hip",
+  "keys": [
+    { "hold": 8, "pose": { "bob": 0, "hair": -2 } },
+    { "hold": 5, "pose": { "bob": -1.5, "hair": 0 } },
+    { "hold": 8, "pose": { "bob": -3, "hair": 2 } },
+    { "hold": 5, "pose": { "bob": -1.5, "hair": 0 } }
+  ]
+}

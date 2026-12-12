@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "touchdown",
+  "group": "thrown around (capri.js throwHer)",
+  "note": [
+    "thrown, and down on her feet anyway: a deep crouch, a hand slammed down, a beat, then up"
+  ],
+  "priority": 3,
+  "fps": 24,
+  "keys": [
+    { "hold": 2, "pose": { "sy": 0.62, "sx": 1.3, "bob": 8, "mane": -0.32, "armL": -0.95, "armR": 0.28, "head": 0.12, "smear": [0, -12] } },
+    { "hold": 4, "pose": { "sy": 0.7, "sx": 1.22, "bob": 7, "mane": -0.22, "armL": -0.9, "armR": 0.22, "head": 0.14 } },
+    { "hold": 6, "pose": { "sy": 0.74, "sx": 1.18, "bob": 6, "mane": -0.16, "armL": -0.85, "armR": 0.2, "head": 0.1 } },
+    { "hold": 1, "pose": { "sy": 1.12, "sx": 0.92, "bob": -6, "mane": 0.36, "armL": 0.2, "armR": 0.3, "smear": [0, 14] } },
+    { "hold": 2, "pose": { "sy": 1.03, "sx": 0.98, "bob": -2, "mane": 0.26 } },
+    { "hold": 3, "pose": { "mane": 0.12 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

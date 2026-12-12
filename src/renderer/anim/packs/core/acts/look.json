@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "look",
+  "group": "one-shot acts",
+  "note": [
+    "head snapping from one side to the other, held each time"
+  ],
+  "priority": 1,
+  "keys": [
+    { "hold": 1, "pose": { "head": 0.08, "smear": [-8, 0] } },
+    { "hold": 8, "pose": { "head": 0.16 } },
+    { "hold": 1, "pose": { "head": 0 } },
+    { "hold": 1, "pose": { "head": -0.08, "smear": [8, 0] } },
+    { "hold": 8, "pose": { "head": -0.16 } },
+    { "hold": 1, "pose": { "head": -0.05 } },
+    { "hold": 3, "pose": { "head": 0 } }
+  ]
+}

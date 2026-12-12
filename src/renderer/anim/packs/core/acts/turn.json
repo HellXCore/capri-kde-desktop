@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "turn",
+  "group": "one-shot acts",
+  "note": [
+    "turnaround: the flat cut-out squashes to a sliver and comes back mirrored"
+  ],
+  "priority": 3,
+  "fps": 24,
+  "flip": true,
+  "keys": [
+    { "hold": 1, "pose": { "sx": 0.7, "sy": 1.02, "echo": [6, 0], "arms": -0.1 } },
+    { "hold": 1, "pose": { "sx": 0.25, "sy": 1.04, "echo": [10, 0], "mane": 0.2, "arms": -0.2 } },
+    { "hold": 1, "pose": { "sx": -0.25, "sy": 1.04, "echo": [10, 0], "mane": 0.2, "arms": -0.2 } },
+    { "hold": 1, "pose": { "sx": -0.7, "sy": 1.02, "arms": -0.1 } },
+    { "hold": 2, "pose": { "sx": -1, "arms": 0.04 } }
+  ]
+}

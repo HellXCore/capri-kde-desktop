@@ -1,0 +1,20 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "overheat",
+  "group": "your PC (pc.js)",
+  "note": [
+    "overheating with your processor: head thrown back, fanning herself with one hand, heat coming",
+    "off her ('steam'), then a slump"
+  ],
+  "priority": 2,
+  "keys": [
+    { "hold": 2, "pose": { "head": -0.08, "mane": 0.3, "armL": -0.3, "armR": 1.25, "tilt": -1 }, "cue": "steam" },
+    { "hold": 2, "pose": { "head": -0.1, "mane": 0.36, "armL": -0.3, "armR": 0.82, "tilt": -1.5 } },
+    { "repeat": 4, "keys": [
+      { "hold": 2, "pose": { "head": -0.08, "mane": 0.32, "armL": -0.3, "armR": 1.25, "tilt": -1 }, "cue": "steam" },
+      { "hold": 2, "pose": { "head": -0.1, "mane": 0.38, "armL": -0.3, "armR": 0.82, "tilt": -1.5 } }
+    ] },
+    { "hold": 8, "pose": { "head": 0.08, "mane": 0.06, "armL": -0.42, "armR": -0.4, "bob": 3 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

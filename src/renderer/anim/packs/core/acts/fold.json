@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "fold",
+  "group": "one-shot acts",
+  "note": [
+    "Folding herself away into her biochip: a little cock of the head at you, then the mane",
+    "and the arms pulled in tight, crouching small."
+  ],
+  "priority": 3,
+  "fps": 24,
+  "keys": [
+    { "hold": 4, "pose": { "head": 0.12, "mane": 0.12 } },
+    { "hold": 2, "pose": { "head": 0.06, "mane": -0.18, "arms": -0.5, "sy": 0.93, "sx": 1.04 } },
+    { "hold": 3, "pose": { "mane": -0.36, "arms": -0.72, "sy": 0.84, "sx": 1.08, "bob": 4 } }
+  ]
+}

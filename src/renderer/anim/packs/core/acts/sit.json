@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "sit",
+  "group": "stances (looping)",
+  "note": [
+    "perched on a window, hands down on the ledge, legs kicking one after the other"
+  ],
+  "loop": true,
+  "keys": [
+    { "hold": 5, "pose": { "kickL": 0.24, "kickR": -0.03, "hair": -1.5, "arms": -0.42 } },
+    { "hold": 2, "pose": { "kickL": 0.08, "kickR": 0.08, "arms": -0.42 } },
+    { "hold": 5, "pose": { "kickL": -0.03, "kickR": 0.24, "hair": 1.5, "arms": -0.42 } },
+    { "hold": 2, "pose": { "kickL": 0.08, "kickR": 0.08, "arms": -0.42 } },
+    { "hold": 5, "pose": { "kickL": 0.24, "kickR": -0.03, "hair": -1.5, "arms": -0.42 } },
+    { "hold": 2, "pose": { "kickL": 0.08, "kickR": 0.08, "arms": -0.42 } },
+    { "hold": 5, "pose": { "kickL": -0.03, "kickR": 0.24, "hair": 1.5, "arms": -0.42 } },
+    { "hold": 10, "pose": { "kickL": 0.04, "kickR": 0.04, "head": 0.08, "arms": -0.4 }, "note": "a pause, head cocked" }
+  ]
+}

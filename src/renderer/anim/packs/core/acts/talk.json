@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "talk",
+  "group": "one-shot acts",
+  "note": [
+    "little nods while the words come out, two drawings on threes"
+  ],
+  "priority": 0,
+  "keeps": true,
+  "keys": [
+    { "repeat": 2, "keys": [
+      { "hold": 3, "pose": { "head": 0.04, "mane": 0.08 } },
+      { "hold": 3, "pose": { "head": 0, "mane": 0.03 } }
+    ] }
+  ]
+}

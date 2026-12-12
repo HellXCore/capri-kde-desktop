@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "crouch",
+  "group": "thrown around (capri.js throwHer)",
+  "note": [
+    "before she jumps over to another screen: she sinks, leaning toward it, arms pulled back"
+  ],
+  "priority": 3,
+  "fps": 24,
+  "directional": true,
+  "keys": [
+    { "hold": 2, "pose": { "sy": 0.92, "sx": 1.04, "bob": 3, "mane": -0.08, "armL": -0.25, "armR": -0.25, "head": 0.08, "tilt": 2 } },
+    { "hold": 3, "pose": { "sy": 0.82, "sx": 1.1, "bob": 7, "mane": -0.24, "armL": -0.5, "armR": -0.5, "head": 0.15, "tilt": 4 } },
+    { "hold": 3, "pose": { "sy": 0.78, "sx": 1.13, "bob": 9, "mane": -0.3, "armL": -0.56, "armR": -0.56, "head": 0.18, "tilt": 5, "echo": [2, 0] } }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "alarm",
+  "group": "one-shot acts",
+  "note": [
+    "bristling, flickering, arms flared, leaning toward you; she stares with all her eyes"
+  ],
+  "priority": 2,
+  "directional": true,
+  "keys": [
+    { "hold": 1, "pose": { "mane": 0.34, "head": 0.1, "tilt": 3, "arms": 0.36 }, "cue": "stare" },
+    { "hold": 1, "pose": { "mane": 0.12, "head": 0.1, "tilt": 3, "arms": 0.24 } },
+    { "repeat": 14, "keys": [
+      { "hold": 1, "pose": { "mane": 0.34, "head": 0.1, "tilt": 3, "arms": 0.36 } },
+      { "hold": 1, "pose": { "mane": 0.12, "head": 0.1, "tilt": 3, "arms": 0.24 } }
+    ] }
+  ]
+}

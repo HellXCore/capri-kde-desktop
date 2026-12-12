@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "pointing",
+  "group": "one-shot acts",
+  "note": [
+    "...and held while she explains, leaning in: a jab at it now and then (two taps, like on a",
+    "screen), and a glance back at you before her eyes go back to it. A stance: it lasts until",
+    "the guide moves on."
+  ],
+  "loop": true,
+  "directional": true,
+  "keys": [
+    { "hold": 12, "pose": { "reach": 1, "long": 1.5, "head": 0.17, "mane": 0.16, "tilt": 3 } },
+    { "hold": 1, "pose": { "reach": 1.05, "long": 1.8, "head": 0.2, "mane": 0.24, "tilt": 4 }, "cue": "tap" },
+    { "hold": 2, "pose": { "reach": 1, "long": 1.52, "head": 0.18, "mane": 0.18, "tilt": 3 } },
+    { "hold": 1, "pose": { "reach": 1.05, "long": 1.8, "head": 0.2, "mane": 0.24, "tilt": 4 }, "cue": "tap" },
+    { "hold": 10, "pose": { "reach": 1, "long": 1.5, "head": 0.17, "mane": 0.16, "tilt": 3, "bob": -2 } },
+    { "hold": 1, "pose": { "reach": 1, "long": 1.5, "head": 0.02, "mane": 0.12, "tilt": 2, "smear": [10, 0] } },
+    { "hold": 8, "pose": { "reach": 1, "long": 1.5, "head": -0.1, "mane": 0.1, "tilt": 2 } },
+    { "hold": 1, "pose": { "reach": 1, "long": 1.5, "head": 0.12, "mane": 0.16, "tilt": 3, "smear": [-10, 0] } },
+    { "hold": 8, "pose": { "reach": 1, "long": 1.5, "head": 0.17, "mane": 0.16, "tilt": 3, "bob": -1 } }
+  ]
+}

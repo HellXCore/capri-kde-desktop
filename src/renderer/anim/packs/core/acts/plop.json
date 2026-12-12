@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "plop",
+  "group": "one-shot acts",
+  "note": [
+    "plopping down on a window ledge"
+  ],
+  "priority": 3,
+  "fps": 24,
+  "keys": [
+    { "hold": 2, "pose": { "sy": 0.85, "sx": 1.1, "mane": -0.12, "kickL": 0.3, "kickR": 0.3, "arms": -0.55 } },
+    { "hold": 2, "pose": { "sy": 1.05, "sx": 0.97, "kickL": 0.12, "kickR": 0.12, "arms": -0.38 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

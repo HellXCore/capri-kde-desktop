@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "point",
+  "group": "one-shot acts",
+  "note": [
+    "Showing you something, the way she'd do it in the show. Her head snaps to it, she coils",
+    "up leaning away with the arm cocked back behind her, then strikes: one stretched drawing",
+    "where her construct arm shoots out to more than twice its length, red lightning off the",
+    "fingertip and the reticle slamming onto it ('lock'). The arm recoils, overshoots, settles."
+  ],
+  "priority": 2,
+  "fps": 24,
+  "directional": true,
+  "keys": [
+    { "hold": 2, "pose": { "head": 0.16, "mane": 0.15, "tilt": 1, "smear": [-10, 2] }, "cue": "spot" },
+    { "hold": 3, "pose": { "head": 0.2, "mane": 0.12, "tilt": 1.5 } },
+    { "hold": 3, "pose": { "reach": -0.45, "long": 0.8, "head": 0.12, "tilt": -5, "sy": 0.9, "sx": 1.06, "bob": 5, "mane": -0.2 } },
+    { "hold": 2, "pose": { "reach": -0.55, "long": 0.75, "head": 0.1, "tilt": -6, "sy": 0.86, "sx": 1.08, "bob": 7, "mane": -0.28 }, "cue": "coil" },
+    { "hold": 1, "pose": { "reach": 0.9, "long": 2.3, "head": 0.24, "tilt": 8, "sx": 0.94, "sy": 1.1, "mane": 0.6, "smear": [-18, 0], "echo": [14, 0] }, "cue": "lock" },
+    { "hold": 1, "pose": { "reach": 1.08, "long": 2, "head": 0.22, "tilt": 7, "mane": 0.55, "echo": [8, 0] } },
+    { "hold": 2, "pose": { "reach": 1.02, "long": 1.42, "head": 0.19, "tilt": 4, "mane": 0.4 } },
+    { "hold": 2, "pose": { "reach": 0.98, "long": 1.58, "head": 0.18, "tilt": 3, "mane": 0.3 } },
+    { "hold": 2, "pose": { "reach": 1, "long": 1.5, "head": 0.17, "tilt": 3, "mane": 0.22 } }
+  ]
+}

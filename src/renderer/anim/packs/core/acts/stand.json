@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "stand",
+  "group": "stances (looping)",
+  "note": [
+    "floating: four drawings; the arms lag behind the body (down when she rises, up when she sinks)"
+  ],
+  "loop": true,
+  "keys": [
+    { "hold": 6, "pose": { "bob": 0, "hair": -2.5, "arms": 0.04 } },
+    { "hold": 4, "pose": { "bob": -2, "hair": 0, "arms": 0 } },
+    { "hold": 6, "pose": { "bob": -4, "hair": 2.5, "arms": -0.05 } },
+    { "hold": 4, "pose": { "bob": -2, "hair": 0, "arms": 0 } }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "cues": {
+    "gather": {
+      "handler": "body"
+    },
+    "launch": {
+      "handler": "body"
+    },
+    "peak": {
+      "handler": "body"
+    },
+    "speak": {
+      "handler": "body"
+    },
+    "laugh": {
+      "handler": "body"
+    },
+    "stare": {
+      "handler": "body"
+    },
+    "notice": {
+      "handler": "body"
+    },
+    "zap": {
+      "handler": "body"
+    },
+    "grin": {
+      "handler": "body"
+    },
+    "spot": {
+      "handler": "body"
+    },
+    "coil": {
+      "handler": "body"
+    },
+    "lock": {
+      "handler": "body"
+    },
+    "tap": {
+      "handler": "body"
+    },
+    "minds": {
+      "handler": "body"
+    },
+    "snap": {
+      "handler": "body"
+    },
+    "dust": {
+      "handler": "body"
+    },
+    "steam": {
+      "handler": "body"
+    },
+    "hiss": {
+      "handler": "body"
+    },
+    "glint": {
+      "handler": "sky"
+    },
+    "starlight": {
+      "handler": "sky"
+    },
+    "stars": {
+      "handler": "sky"
+    },
+    "align": {
+      "handler": "sky"
+    },
+    "charge": {
+      "handler": "sky"
+    },
+    "surge": {
+      "handler": "sky"
+    },
+    "break": {
+      "handler": "sky"
+    },
+    "twinkle": {
+      "handler": "sky"
+    },
+    "glimmer": {
+      "handler": "sky"
+    },
+    "home": {
+      "handler": "sky"
+    }
+  }
+}

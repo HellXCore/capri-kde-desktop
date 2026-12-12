@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "sleep",
+  "group": "stances (looping)",
+  "note": [
+    "asleep: arms hanging, head dropped; every so often it falls a bit further and she jolts awake"
+  ],
+  "loop": true,
+  "keys": [
+    { "hold": 18, "pose": { "head": 0.1, "mane": -0.12, "bob": 2, "arms": -0.3 } },
+    { "hold": 1, "pose": { "head": 0.16, "mane": -0.13, "bob": 4, "arms": -0.34 } },
+    { "hold": 10, "pose": { "head": 0.21, "mane": -0.15, "bob": 5, "arms": -0.36 } },
+    { "hold": 1, "pose": { "head": 0.06, "mane": -0.08, "bob": 0, "smear": [0, 8], "arms": -0.18 }, "note": "jolt" },
+    { "hold": 4, "pose": { "head": 0.08, "mane": -0.1, "bob": 1, "arms": -0.26 } }
+  ]
+}

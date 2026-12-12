@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "ko",
+  "group": "thrown around (capri.js throwHer)",
+  "note": [
+    "knocked down, lying on her side (capri.js turns her): limp, the mane flat, a leg twitching"
+  ],
+  "loop": true,
+  "keys": [
+    { "hold": 10, "pose": { "armL": 0.34, "armR": 0.1, "mane": -0.18, "head": 0.16, "kickL": 0.2, "kickR": 0.05 } },
+    { "hold": 1, "pose": { "armL": 0.38, "armR": 0.14, "mane": -0.14, "head": 0.22, "kickL": 0.3, "kickR": 0.06 } },
+    { "hold": 7, "pose": { "armL": 0.34, "armR": 0.1, "mane": -0.18, "head": 0.14, "kickL": 0.18, "kickR": 0.04 } }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "victory",
+  "group": "one-shot acts",
+  "note": [
+    "Job done. Wind-up with the mane pulled in, a stretched smear frame, then the key pose:",
+    "arms flung up, mane exploding, held while the lines hit. She laughs, head shaking every",
+    "other drawing, then drops back down with a squash and a small overshoot. She only talks",
+    "(the \"done\" panel) once she's coming down, so nothing covers the key pose.",
+    "(priority: nothing cuts this one off)"
+  ],
+  "priority": 4,
+  "fps": 24,
+  "directional": true,
+  "keys": [
+    { "hold": 3, "pose": { "sy": 0.9, "sx": 1.05, "bob": 6, "arms": -0.3, "mane": -0.15 } },
+    { "hold": 3, "pose": { "sy": 0.82, "sx": 1.1, "bob": 10, "arms": -0.5, "mane": -0.3, "head": -0.04 }, "cue": "gather" },
+    { "hold": 1, "pose": { "sy": 1.24, "sx": 0.85, "bob": -16, "arms": 0.55, "mane": 0.45, "smear": [0, 22], "echo": [12, 0] }, "cue": "launch" },
+    { "hold": 2, "pose": { "sy": 1.1, "sx": 0.94, "bob": -30, "arms": 1.45, "mane": 0.85, "echo": [20, -4] }, "cue": "peak" },
+    { "hold": 10, "pose": { "bob": -36, "arms": 1.32, "mane": 0.78, "head": 0.05 } },
+    { "hold": 2, "pose": { "bob": -34, "arms": 1.18, "mane": 0.7, "head": -0.08 }, "cue": "laugh" },
+    { "hold": 2, "pose": { "bob": -38, "arms": 1.36, "mane": 0.8, "head": 0.08 } },
+    { "repeat": 4, "keys": [
+      { "hold": 2, "pose": { "bob": -34, "arms": 1.18, "mane": 0.7, "head": -0.08 } },
+      { "hold": 2, "pose": { "bob": -38, "arms": 1.36, "mane": 0.8, "head": 0.08 } }
+    ] },
+    { "hold": 2, "pose": { "bob": -24, "arms": 0.7, "mane": 0.45, "sy": 1.04 }, "cue": "speak" },
+    { "hold": 2, "pose": { "bob": -8, "arms": 0.15, "mane": 0.2, "sy": 1.06, "sx": 0.96, "smear": [0, -12] } },
+    { "hold": 2, "pose": { "bob": 3, "arms": -0.15, "mane": -0.06, "sy": 0.88, "sx": 1.08 } },
+    { "hold": 3, "pose": { "bob": 1, "arms": 0.05, "sy": 0.97, "sx": 1.02 } },
+    { "hold": 2, "pose": { "arms": 0 } }
+  ]
+}

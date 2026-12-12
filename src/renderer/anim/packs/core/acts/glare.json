@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "glare",
+  "group": "jealous (bond.js)",
+  "note": [
+    "glaring at you over another AI: she snaps to it, leans in, mane bristling, holds it, and hisses"
+  ],
+  "priority": 2,
+  "directional": true,
+  "keys": [
+    { "hold": 1, "pose": { "head": 0.1, "mane": 0.32, "tilt": 2, "smear": [-8, 0] }, "cue": "notice" },
+    { "hold": 9, "pose": { "head": 0.18, "mane": 0.36, "tilt": 3, "armL": -0.22, "armR": -0.22 } },
+    { "hold": 1, "pose": { "head": 0.22, "mane": 0.46, "tilt": 3.6, "armL": -0.3, "armR": -0.3, "echo": [4, 0] }, "cue": "hiss" },
+    { "hold": 12, "pose": { "head": 0.19, "mane": 0.38, "tilt": 3, "armL": -0.25, "armR": -0.25 } },
+    { "hold": 2, "pose": { "head": 0.1, "mane": 0.2, "tilt": 1 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

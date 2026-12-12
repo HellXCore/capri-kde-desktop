@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "split",
+  "group": "one-shot acts",
+  "note": [
+    "The other minds in her: her green and red copies pull away from her, hang there",
+    "flickering, and snap back in."
+  ],
+  "priority": 3,
+  "fps": 24,
+  "keys": [
+    { "hold": 2, "pose": { "echo": [3, 0], "mane": 0.1 } },
+    { "hold": 2, "pose": { "echo": [10, -2], "mane": 0.18, "head": 0.05 } },
+    { "hold": 2, "pose": { "echo": [22, -4], "mane": 0.22, "head": -0.06 }, "cue": "minds" },
+    { "hold": 6, "pose": { "echo": [34, -5], "mane": 0.24, "head": 0.06, "bob": -3 } },
+    { "hold": 2, "pose": { "echo": [41, -6], "mane": 0.26, "head": -0.05, "bob": -3 } },
+    { "hold": 6, "pose": { "echo": [36, -5], "mane": 0.24, "head": 0.07, "bob": -3 } },
+    { "hold": 1, "pose": { "echo": [12, 0], "sx": 1.08, "sy": 0.94, "bob": -1 }, "cue": "snap" },
+    { "hold": 1, "pose": { "sx": 0.96, "sy": 1.04, "mane": 0.3 } },
+    { "hold": 3, "pose": { "mane": 0.1 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

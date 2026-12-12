@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "fall",
+  "group": "one-shot acts",
+  "note": [
+    "while falling: stretched, mane blown up, arms flailing every other drawing"
+  ],
+  "fps": 24,
+  "loop": true,
+  "keys": [
+    { "hold": 2, "pose": { "sy": 1.12, "sx": 0.92, "mane": 0.36, "head": 0.05, "smear": [0, -16], "armL": 0.8, "armR": 0.55 } },
+    { "hold": 2, "pose": { "sy": 1.1, "sx": 0.93, "mane": 0.26, "head": -0.04, "smear": [0, -12], "armL": 0.55, "armR": 0.82 } }
+  ]
+}

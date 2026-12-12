@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "tumble",
+  "group": "thrown around (capri.js throwHer)",
+  "note": [
+    "flying through the air: limbs flailing on ones (her spin, trail and mane come from capri.js)"
+  ],
+  "fps": 24,
+  "loop": true,
+  "keys": [
+    { "hold": 2, "pose": { "armL": 1.1, "armR": 0.32, "mane": 0.5, "head": 0.12, "kickL": 0.32, "kickR": -0.08, "sx": 0.95, "sy": 1.06 } },
+    { "hold": 2, "pose": { "armL": 0.38, "armR": 1.15, "mane": 0.42, "head": -0.1, "kickL": -0.08, "kickR": 0.34, "sx": 0.96, "sy": 1.05 } }
+  ]
+}

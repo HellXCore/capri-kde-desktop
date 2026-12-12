@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "drained",
+  "group": "your PC (pc.js)",
+  "note": [
+    "the battery running out: she sags, head down, arms hanging, mane flat"
+  ],
+  "priority": 2,
+  "keys": [
+    { "hold": 3, "pose": { "head": 0.12, "mane": -0.12, "arms": -0.3, "bob": 2 } },
+    { "hold": 14, "pose": { "head": 0.24, "mane": -0.26, "arms": -0.55, "bob": 6, "sy": 0.96, "sx": 1.02 } },
+    { "hold": 1, "pose": { "head": 0.08, "mane": -0.1, "arms": -0.2, "bob": 1, "smear": [0, 8] }, "note": "a start" },
+    { "hold": 10, "pose": { "head": 0.2, "mane": -0.22, "arms": -0.5, "bob": 5 } },
+    { "hold": 2, "pose": { "head": 0.1, "arms": -0.2 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

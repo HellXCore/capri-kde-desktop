@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "held",
+  "group": "thrown around (capri.js throwHer)",
+  "note": [
+    "held up by the pointer: dangling from where you grabbed her (she swings around it, capri.js),",
+    "legs kicking one after the other, arms up and out"
+  ],
+  "loop": true,
+  "keys": [
+    { "hold": 3, "pose": { "armL": 0.62, "armR": 0.36, "mane": 0.22, "head": 0.06, "kickL": 0.24, "kickR": -0.06, "hair": -1.5 } },
+    { "hold": 3, "pose": { "armL": 0.4, "armR": 0.6, "mane": 0.17, "head": -0.04, "kickL": -0.06, "kickR": 0.26, "hair": 1.5 } }
+  ]
+}

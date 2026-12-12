@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "grabbed",
+  "group": "thrown around (capri.js throwHer)",
+  "note": [
+    "picked up: a jolt, arms flung up, the mane bristling, stretched for one drawing"
+  ],
+  "priority": 3,
+  "fps": 24,
+  "keys": [
+    { "hold": 1, "pose": { "sy": 1.1, "sx": 0.92, "mane": 0.55, "armL": 0.95, "armR": 0.85, "head": -0.06, "smear": [0, 10] } },
+    { "hold": 2, "pose": { "sy": 1.04, "sx": 0.97, "mane": 0.42, "armL": 0.8, "armR": 0.72, "head": 0.04 } },
+    { "hold": 2, "pose": { "mane": 0.3, "armL": 0.62, "armR": 0.5 } }
+  ]
+}

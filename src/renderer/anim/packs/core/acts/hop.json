@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "hop",
+  "group": "one-shot acts",
+  "note": [
+    "a hop in place: crouch, stretch, hang at the top with the arms up, squash on landing"
+  ],
+  "priority": 3,
+  "fps": 24,
+  "keys": [
+    { "hold": 3, "pose": { "sy": 0.86, "sx": 1.08, "bob": 6, "mane": -0.08, "arms": -0.3 } },
+    { "hold": 1, "pose": { "sy": 1.18, "sx": 0.9, "bob": -10, "smear": [0, 16], "arms": 0.4 } },
+    { "hold": 2, "pose": { "sy": 1.08, "sx": 0.95, "bob": -32, "mane": 0.15, "arms": 0.55 } },
+    { "hold": 4, "pose": { "bob": -42, "mane": 0.3, "arms": 0.6 } },
+    { "hold": 2, "pose": { "sy": 1.06, "bob": -26, "mane": 0.2, "arms": 0.35 } },
+    { "hold": 1, "pose": { "sy": 1.12, "sx": 0.92, "bob": -8, "smear": [0, -14], "arms": 0.15 } },
+    { "hold": 2, "pose": { "sy": 0.82, "sx": 1.12, "bob": 5, "mane": -0.1, "arms": -0.28 } },
+    { "hold": 2, "pose": { "sy": 0.94, "sx": 1.04, "bob": 2, "arms": 0.06 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

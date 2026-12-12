@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "land",
+  "group": "one-shot acts",
+  "note": [
+    "landing after a fall: the impact pushes the arms down, they bounce back past rest"
+  ],
+  "priority": 3,
+  "fps": 24,
+  "keys": [
+    { "hold": 2, "pose": { "sy": 0.72, "sx": 1.22, "bob": 6, "mane": -0.22, "arms": -0.4 } },
+    { "hold": 2, "pose": { "sy": 0.88, "sx": 1.08, "bob": 3, "mane": -0.1, "arms": -0.15 } },
+    { "hold": 2, "pose": { "sy": 1.05, "sx": 0.97, "mane": 0.1, "arms": 0.1 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "getup",
+  "group": "stances (looping)",
+  "priority": 1,
+  "keys": [
+    { "hold": 2, "pose": { "draw": "lean", "mane": 0.1 } },
+    { "hold": 4, "pose": { "draw": "lean", "mane": 0.04, "hair": -1.5 } }
+  ]
+}

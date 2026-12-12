@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "huff",
+  "group": "jealous (bond.js)",
+  "note": [
+    "sulking: head turned away from you, mane down, arms in"
+  ],
+  "priority": 2,
+  "directional": true,
+  "keys": [
+    { "hold": 1, "pose": { "head": -0.06, "mane": 0.1, "smear": [8, 0] } },
+    { "hold": 3, "pose": { "head": -0.16, "mane": -0.08, "tilt": -2, "armL": -0.28, "armR": -0.28 } },
+    { "hold": 16, "pose": { "head": -0.18, "mane": -0.14, "tilt": -2.5, "armL": -0.32, "armR": -0.32, "bob": 2 } },
+    { "hold": 2, "pose": { "head": -0.1, "mane": -0.06, "tilt": -1 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

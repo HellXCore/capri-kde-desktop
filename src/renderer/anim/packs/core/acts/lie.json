@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "lie",
+  "group": "stances (looping)",
+  "note": [
+    "bored, stretched out along her ledge, head propped on her hand: her mane stirs, then settles a while"
+  ],
+  "loop": true,
+  "draw": "lie",
+  "keys": [
+    { "hold": 12, "pose": { "hair": -1.4 } },
+    { "hold": 4, "pose": { "hair": 0 } },
+    { "hold": 12, "pose": { "hair": 1.4 } },
+    { "hold": 4, "pose": { "hair": 0 } },
+    { "hold": 20, "pose": { "hair": 0, "mane": -0.06 } }
+  ]
+}

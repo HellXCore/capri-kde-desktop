@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "gaze",
+  "group": "one-shot acts",
+  "note": [
+    "The satellite, the quiet way: a glint, a beat, she notices and snaps to it, her specks",
+    "catch its light, she reaches for it (slow-in: the drawings bunch up as the hand gets there)",
+    "and holds. It twinkles back. Her hand drops with a sigh."
+  ],
+  "priority": 1,
+  "directional": true,
+  "keys": [
+    { "hold": 3, "pose": {  }, "cue": "glint" },
+    { "hold": 1, "pose": { "head": -0.05, "bob": 1 } },
+    { "hold": 1, "pose": { "head": 0.14, "mane": 0.12, "smear": [-8, 6] }, "cue": "notice" },
+    { "hold": 6, "pose": { "head": 0.2, "mane": 0.1, "hair": 0, "bob": 0 } },
+    { "hold": 6, "pose": { "head": 0.23, "mane": 0.14, "hair": 0, "bob": 0 }, "cue": "starlight" },
+    { "hold": 3, "pose": { "head": 0.23, "mane": 0.15, "hair": 0, "bob": 0, "reach": 0.25, "long": 1.1 } },
+    { "hold": 3, "pose": { "head": 0.24, "mane": 0.16, "hair": 0, "bob": 0, "reach": 0.55, "long": 1.2 } },
+    { "hold": 2, "pose": { "head": 0.24, "mane": 0.16, "hair": 0, "bob": -1, "reach": 0.8, "long": 1.3 } },
+    { "hold": 2, "pose": { "head": 0.25, "mane": 0.17, "hair": 0, "bob": -2, "reach": 0.93, "long": 1.35 } },
+    { "hold": 14, "pose": { "head": 0.25, "mane": 0.17, "hair": 0, "bob": -3, "reach": 1, "long": 1.38 } },
+    { "hold": 1, "pose": { "head": 0.27, "mane": 0.22, "hair": 0, "bob": -4, "reach": 1.02, "long": 1.42 }, "cue": "glimmer" },
+    { "hold": 8, "pose": { "head": 0.25, "mane": 0.18, "hair": 0, "bob": -3, "reach": 1, "long": 1.38 } },
+    { "hold": 2, "pose": { "head": 0.14, "mane": 0.1, "bob": -2, "reach": 0.45, "long": 1.15 } },
+    { "hold": 2, "pose": { "head": 0.08, "mane": 0.04, "bob": -1, "reach": 0.12, "long": 1.03 } },
+    { "hold": 8, "pose": { "head": 0.06, "mane": -0.04, "reach": -0.06 }, "note": "a sigh" },
+    { "hold": 1, "pose": {  } }
+  ]
+}

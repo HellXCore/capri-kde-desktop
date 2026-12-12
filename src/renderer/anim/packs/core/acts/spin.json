@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "spin",
+  "group": "one-shot acts",
+  "note": [
+    "a full spin on ones, arms thrown out, afterimages flying"
+  ],
+  "priority": 3,
+  "fps": 24,
+  "keys": [
+    { "hold": 2, "pose": { "sy": 0.92, "sx": 1.05, "bob": 3, "arms": -0.2 }, "note": "wind-up" },
+    { "hold": 1, "pose": { "sx": 0.7, "echo": [8, 0], "mane": 0.25, "arms": 0.15 } },
+    { "hold": 1, "pose": { "sx": 0.2, "echo": [14, 0], "mane": 0.35, "bob": -4, "arms": 0.28 } },
+    { "hold": 1, "pose": { "sx": -0.3, "echo": [14, 0], "mane": 0.35, "bob": -6, "arms": 0.3 } },
+    { "hold": 1, "pose": { "sx": -0.75, "echo": [10, 0], "mane": 0.3, "bob": -6, "arms": 0.3 } },
+    { "hold": 1, "pose": { "sx": -1, "echo": [6, 0], "bob": -6, "arms": 0.28 } },
+    { "hold": 1, "pose": { "sx": -0.75, "echo": [10, 0], "mane": 0.3, "bob": -5, "arms": 0.3 } },
+    { "hold": 1, "pose": { "sx": -0.3, "echo": [14, 0], "mane": 0.35, "bob": -4, "arms": 0.3 } },
+    { "hold": 1, "pose": { "sx": 0.2, "echo": [14, 0], "mane": 0.35, "bob": -2, "arms": 0.25 } },
+    { "hold": 1, "pose": { "sx": 0.7, "echo": [8, 0], "mane": 0.25, "arms": 0.15 } },
+    { "hold": 2, "pose": { "sx": 1.06, "sy": 0.95, "mane": 0.15, "arms": -0.06 }, "note": "overshoot" },
+    { "hold": 1, "pose": { "sx": 1 } }
+  ]
+}

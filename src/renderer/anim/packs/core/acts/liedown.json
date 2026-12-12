@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "liedown",
+  "group": "stances (looping)",
+  "note": [
+    "lying down on her ledge from sitting on it: she leans over onto her arm, stretching out, and",
+    "settles; back up the same way"
+  ],
+  "priority": 1,
+  "keys": [
+    { "hold": 1, "pose": { "draw": "lean", "mane": 0.12, "hair": 1.5 } },
+    { "hold": 5, "pose": { "draw": "lean", "mane": 0.05 } },
+    { "hold": 2, "pose": { "draw": "lie", "mane": -0.1, "sy": 0.96, "sx": 1.03 } }
+  ]
+}

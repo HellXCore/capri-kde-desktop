@@ -1,0 +1,80 @@
+{
+  "fields": {
+    "head": {
+      "type": "number",
+      "doc": "Head tilt, radians, sprite space."
+    },
+    "mane": {
+      "type": "number",
+      "doc": "Mane flare: positive bristles, negative settles."
+    },
+    "hair": {
+      "type": "number",
+      "doc": "Mane sway, in pixels."
+    },
+    "tilt": {
+      "type": "number",
+      "doc": "Whole-body lean, degrees, on screen."
+    },
+    "bob": {
+      "type": "number",
+      "doc": "Vertical offset, in pixels; negative is up."
+    },
+    "sx": {
+      "type": "number",
+      "doc": "Horizontal squash and stretch; a negative value mirrors her."
+    },
+    "sy": {
+      "type": "number",
+      "doc": "Vertical squash and stretch."
+    },
+    "arms": {
+      "type": "number",
+      "doc": "Both arms, radians; positive raises them."
+    },
+    "armL": {
+      "type": "number",
+      "doc": "Left arm, radians; positive raises it."
+    },
+    "armR": {
+      "type": "number",
+      "doc": "Right arm, radians; positive raises it."
+    },
+    "reach": {
+      "type": "number",
+      "doc": "In directional acts: the arm on the side the act aims at, times the act's reach."
+    },
+    "long": {
+      "type": "number",
+      "doc": "That same arm drawn longer than it is; 1 is as drawn."
+    },
+    "longL": {
+      "type": "number",
+      "doc": "Left arm drawn longer than it is; 1 is as drawn."
+    },
+    "longR": {
+      "type": "number",
+      "doc": "Right arm drawn longer than it is; 1 is as drawn."
+    },
+    "smear": {
+      "type": "pair",
+      "doc": "[x, y] trail of head multiples, in pixels."
+    },
+    "echo": {
+      "type": "pair",
+      "doc": "[x, y] green and red afterimages, in pixels."
+    },
+    "kickL": {
+      "type": "number",
+      "doc": "Left lower leg swinging outward, radians (when she sits)."
+    },
+    "kickR": {
+      "type": "number",
+      "doc": "Right lower leg swinging outward, radians (when she sits)."
+    },
+    "draw": {
+      "type": "string",
+      "doc": "Which of her pose drawings (sprite.js POSES) this drawing is done on, instead of the rigged cut-out."
+    }
+  }
+}

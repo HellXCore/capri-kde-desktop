@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "leap",
+  "group": "thrown around (capri.js throwHer)",
+  "note": [
+    "the jump itself: leading with her reaching arm, the other one back, legs tucked, mane streaming"
+  ],
+  "fps": 24,
+  "loop": true,
+  "directional": true,
+  "keys": [
+    { "hold": 3, "pose": { "reach": 0.75, "long": 1.25, "mane": 0.42, "head": 0.14, "kickL": 0.36, "kickR": 0.3, "sy": 1.08, "sx": 0.94 } },
+    { "hold": 3, "pose": { "reach": 0.82, "long": 1.3, "mane": 0.5, "head": 0.16, "kickL": 0.3, "kickR": 0.38, "sy": 1.1, "sx": 0.93 } }
+  ]
+}

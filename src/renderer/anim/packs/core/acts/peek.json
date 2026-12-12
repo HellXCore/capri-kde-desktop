@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "peek",
+  "group": "stances (looping)",
+  "note": [
+    "leaning in from the edge of the screen, toward the middle"
+  ],
+  "loop": true,
+  "directional": true,
+  "keys": [
+    { "hold": 18, "pose": { "tilt": 7, "head": 0.14, "reach": 0.1 } },
+    { "hold": 1, "pose": { "tilt": 7, "head": 0.2, "smear": [-6, 0], "reach": 0.16 } },
+    { "hold": 14, "pose": { "tilt": 7.5, "head": 0.24, "mane": 0.08, "reach": 0.18 } },
+    { "hold": 1, "pose": { "tilt": 6, "head": 0.14, "reach": 0.12 } },
+    { "hold": 12, "pose": { "tilt": 6.5, "head": 0.12, "bob": -2, "reach": 0.1 } }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "unpoint",
+  "group": "one-shot acts",
+  "note": [
+    "Done showing: the line reels back into her finger and the arm is snapped back in."
+  ],
+  "priority": 2,
+  "fps": 24,
+  "directional": true,
+  "keys": [
+    { "hold": 1, "pose": { "reach": 0.6, "long": 0.9, "head": 0.08, "tilt": -2, "smear": [12, 0], "mane": 0.1 } },
+    { "hold": 2, "pose": { "reach": 0.1, "long": 0.85, "head": 0.04, "tilt": -1 } },
+    { "hold": 2, "pose": { "reach": -0.06, "long": 1, "tilt": 0 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

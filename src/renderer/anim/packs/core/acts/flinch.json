@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "flinch",
+  "group": "one-shot acts",
+  "note": [
+    "knocked back by a failure, arms snapped in"
+  ],
+  "priority": 2,
+  "keys": [
+    { "hold": 2, "pose": { "head": 0.22, "tilt": 4, "sx": 0.92, "sy": 1.06, "mane": -0.12, "bob": 5, "smear": [-10, 0], "arms": -0.32 } },
+    { "hold": 5, "pose": { "head": 0.18, "tilt": 3.4, "mane": -0.1, "bob": 4, "arms": -0.22 } },
+    { "hold": 1, "pose": { "head": 0.09, "tilt": 1.5, "bob": 2, "arms": -0.08 } }
+  ]
+}

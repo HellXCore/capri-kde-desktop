@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "zap",
+  "group": "one-shot acts",
+  "note": [
+    "The menace: arm pulled in, then jabbed at your pointer with a jolt of red lightning,",
+    "held while she grins, and dropped."
+  ],
+  "priority": 2,
+  "fps": 24,
+  "directional": true,
+  "keys": [
+    { "hold": 3, "pose": { "reach": 0.2, "long": 0.9, "head": -0.06, "mane": 0.1, "bob": 1 } },
+    { "hold": 1, "pose": { "reach": 1, "long": 1.6, "head": 0.12, "mane": 0.32, "smear": [-10, 0], "echo": [6, 0] }, "cue": "zap" },
+    { "hold": 6, "pose": { "reach": 1, "long": 1.52, "head": 0.14, "mane": 0.26 } },
+    { "hold": 4, "pose": { "reach": 0.96, "long": 1.42, "head": 0.18, "mane": 0.2 }, "cue": "grin" },
+    { "hold": 10, "pose": { "reach": 0.9, "long": 1.36, "head": 0.2, "mane": 0.16 } },
+    { "hold": 3, "pose": { "reach": 0.5, "long": 1.15, "head": 0.14, "mane": 0.08 } },
+    { "hold": 3, "pose": { "reach": 0.15, "head": 0.06 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "shake",
+  "group": "thrown around (capri.js throwHer)",
+  "note": [
+    "back on her feet after a crash: her head shaken hard both ways, then the mane flares the dust off"
+  ],
+  "priority": 3,
+  "fps": 24,
+  "keys": [
+    { "hold": 2, "pose": { "head": 0.2, "mane": 0.3, "tilt": 2, "smear": [-10, 0] } },
+    { "hold": 2, "pose": { "head": -0.2, "mane": 0.34, "tilt": -2, "smear": [10, 0] } },
+    { "repeat": 2, "keys": [
+      { "hold": 2, "pose": { "head": 0.16, "mane": 0.3, "tilt": 1.5 } },
+      { "hold": 2, "pose": { "head": -0.16, "mane": 0.32, "tilt": -1.5 } }
+    ] },
+    { "hold": 1, "pose": { "head": 0.04, "mane": 0.6, "sy": 1.05, "sx": 0.97 }, "cue": "dust" },
+    { "hold": 3, "pose": { "head": 0, "mane": 0.32 } },
+    { "hold": 4, "pose": { "mane": 0.12 } },
+    { "hold": 1, "pose": {  } }
+  ]
+}

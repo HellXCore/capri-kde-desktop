@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/act.schema.json",
+  "id": "curious",
+  "group": "one-shot acts",
+  "note": [
+    "the cocked head: anticipation the other way, a smear, then a long hold"
+  ],
+  "priority": 1,
+  "directional": true,
+  "keys": [
+    { "hold": 1, "pose": { "head": -0.05, "mane": 0.04 } },
+    { "hold": 1, "pose": { "head": 0.12, "mane": 0.15, "tilt": 1, "smear": [-12, 4] } },
+    { "hold": 10, "pose": { "head": 0.19, "mane": 0.14, "tilt": 2 } },
+    { "hold": 6, "pose": { "head": 0.16, "mane": 0.1, "tilt": 1.6 } },
+    { "hold": 1, "pose": { "head": 0.07, "tilt": 0.6 } }
+  ]
+}
