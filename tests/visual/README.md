@@ -59,6 +59,10 @@ A full pass draws about 450 frames at roughly a third of a second each in softwa
 
 ## When she changes inside
 
-`adapter.mjs` is the only file that knows how Capri is built inside: how long an act lasts, how to
+The scenarios and the setups live in `src/renderer/js/dev/` (`scenarios.js`, `capri-setups.js`: development
+support, not loaded by the app; the gallery uses them too), and `adapter.mjs` / `scenarios.mjs` here re-export
+them so that a tree checked out for an A/B comparison finds them where the harness looks.
+
+`capri-setups.js` is the only file that knows how Capri is built inside: how long an act lasts, how to
 put her into a stance, how to reset her between scenarios. When a refactor moves those internals,
-change the adapter, never the goldens.
+change that file, never the goldens.

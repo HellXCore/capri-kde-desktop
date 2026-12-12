@@ -20,6 +20,7 @@
     "check:llm": "node scripts/check-llm.js",
     "test": "node --test tests/*.test.js tests/golden/*.test.js tests/arch/*.test.js tests/contract/*.test.js",
     "test:hooks": "node --test tests/hooks.test.js",
+    "gallery": "node scripts/gallery.js",
     "schema:update": "node scripts/build-schema.js",
     "golden:update": "UPDATE_GOLDEN=1 node --test tests/animation-trace.test.js",
     "visual": "node scripts/visual.js",

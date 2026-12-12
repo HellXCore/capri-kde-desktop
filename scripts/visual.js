@@ -19,6 +19,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { inside, mimeOf } = require('./lib/static');
 
 const root = path.resolve(__dirname, '..');
 const visual = path.join(root, 'tests', 'visual');
@@ -46,13 +47,7 @@ function parseArgs(argv) {
   return o;
 }
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.css': 'text/css', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
-
 function serve(opts, onReport) {
-  const inside = (base, rel) => {
-    const file = path.resolve(base, `.${path.sep}${rel}`);
-    return file.startsWith(base + path.sep) ? file : null;
-  };
   return http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const p = decodeURIComponent(url.pathname);
@@ -82,7 +77,7 @@ function serve(opts, onReport) {
       else if (p.startsWith('/__golden/')) { base = path.join(visual, 'golden'); rel = p.slice('/__golden'.length); }
       const file = inside(base, rel);
       if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return send(404, 'not found');
-      return send(200, fs.readFileSync(file), MIME[path.extname(file)] || 'application/octet-stream');
+      return send(200, fs.readFileSync(file), mimeOf(file));
     });
   });
 }

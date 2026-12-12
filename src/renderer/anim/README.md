@@ -87,6 +87,28 @@ that the two lists agree.
   `python tools/build-poses.py hip=... --write` fills them in.
 - **Add a cue or a drawing**: the code first (a `case` in `Capri.onCue`, or a pose drawing's image),
   then the table (`cues.json`, `rig.json` poses), then `npm run schema:update`.
-- **See it**: `npm run dev`, then `POST /debug/command {"name": "act", "act": "<name>", "dir": 1}`
-  on the bridge's port. A browser gallery is a later stage; `npm run visual` already draws every act
-  (see `tests/visual/README.md`).
+- **See it**: `npm run gallery` (see below). `npm run visual` draws every act headless, for comparing
+  two versions of the code (see `tests/visual/README.md`).
+
+## The gallery
+
+`npm run gallery` opens every act on a stage of its own (`--browser` for your browser, `--no-open` to
+only serve it, `--act curious` to start on an act). She is the real `Capri` with the real sprite, on
+the same fake clock the tests use: what is seen is what `tests/animation-trace.test.js` records.
+
+- The list on the left has every act; the act on show is in the address, so a reload keeps your place.
+- **Timeline** under the stage: one block per drawing (its width is its time, its number the frames it
+  is held), cues marked above. Click or drag to scrub. Moving by drawing, by frame, and restarting are
+  the buttons beside play: `Space` play, `←` `→` a frame, `↑` `↓` (or `[` `]`) a drawing, `Home` restart,
+  `D` the direction, `F` which way she faces.
+- **Stance** puts a one-shot act on top of a stance (sitting, lying, asleep, peeking ...), as in the
+  app. **dir** and **faces** mirror an act that is `directional`. Zoom and background are for the eyes.
+- Right: the act's notes and drawings (click a row to go there), the effects and sounds it asked for so
+  far (nothing is played, only listed), and the pose fields as they are now (accent: not neutral).
+- **Save frame** saves the drawing on show as a PNG (the sprite, without the body's tilt and bob);
+  **Save sheet** saves every drawing of the act in a row, with its frames, time and cue: for the docs.
+- **watch files**: when the act's file or `pack.json` changes on disk the page reloads, keeping its
+  place. An act whose file does not pass the checks shows the list of what is wrong at the top.
+
+Scrubbing jumps: the cues of the drawings in between are skipped (play it to see them all). Stances
+that depend on being held, thrown or aimed (`held`, `tumble`, `leap`, `pointing`) cannot be shown yet.

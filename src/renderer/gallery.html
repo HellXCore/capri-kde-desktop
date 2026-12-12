@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Capri gallery</title>
+<!-- A development page: every act, played and stepped on a stage of its own. Open it with `npm run gallery`. Not part of the app. -->
+<link rel="stylesheet" href="gallery.css">
+<header>
+  <h1>Capri gallery</h1>
+  <span id="pack"></span>
+  <span class="spacer"></span>
+  <label title="Reload this page when the act's file (or pack.json) changes"><input id="watch" type="checkbox"> watch files</label>
+  <button id="reload" title="Reload the data (the page keeps your place)">Reload</button>
+</header>
+<div id="banner" hidden></div>
+<main>
+  <aside id="list">
+    <input id="search" type="search" placeholder="search acts" autocomplete="off">
+    <div id="acts"></div>
+  </aside>
+  <section id="center">
+    <div id="stage"><div id="ledge"></div><div id="floor"></div><div id="root"><canvas id="sprite"></canvas></div></div>
+    <div id="controls">
+      <button id="restart" title="Back to the start (Home)">⏮</button>
+      <button id="prevKey" title="Previous drawing (↑ or [)">⏪</button>
+      <button id="prevFrame" title="One frame back (←)">◀</button>
+      <button id="play" title="Play or pause (Space)">▶</button>
+      <button id="nextFrame" title="One frame forward (→)">▶▏</button>
+      <button id="nextKey" title="Next drawing (↓ or ])">⏩</button>
+      <label>speed <select id="speed"><option>0.1</option><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option></select></label>
+      <label><input id="loop" type="checkbox" checked> loop</label>
+      <button id="dir" title="Which way a directional act aims (D)">dir ▸</button>
+      <button id="facing" title="Which way she faces (F)">faces ▸</button>
+      <label>stance <select id="stance"></select></label>
+      <label>zoom <select id="zoom"><option>0.6</option><option selected>1</option><option>1.5</option><option>2</option></select></label>
+      <label>background <select id="bg"><option value="dark">dark</option><option value="light">light</option><option value="checker">checker</option></select></label>
+      <span class="spacer"></span>
+      <button id="saveFrame" title="Save this frame as a PNG">Save frame</button>
+      <button id="saveSheet" title="Save every drawing of the act, in a row, as one PNG">Save sheet</button>
+    </div>
+    <div id="timeline"><div id="cues"></div><div id="segments"></div><div id="playhead"></div></div>
+    <div id="readout"></div>
+  </section>
+  <aside id="side">
+    <section><h2 id="actName"></h2><div id="actFlags"></div><div id="actNote"></div></section>
+    <section><h3>Drawings</h3><div id="keys"></div></section>
+    <section><h3>Effects and sounds asked for</h3><pre id="cueLog"></pre></section>
+    <section><h3>Pose now <small>(accent: not neutral)</small></h3><div id="pose"></div></section>
+  </aside>
+</main>
+<script type="module" src="js/gallery/boot.js"></script>
