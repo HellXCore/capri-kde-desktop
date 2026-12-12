@@ -44,8 +44,12 @@ export function validateAct(raw, ctx, where = 'act') {
       const spec = ctx.fields[name];
       const at = `${path}.${name}`;
       if (!spec) { bad(at, `unknown pose field (known: ${Object.keys(ctx.fields).join(', ')})`); continue; }
+      const outside = (x) => spec.range && (x < spec.range[0] || x > spec.range[1]);
+      const sane = `outside the sane range ${spec.range?.join(' to ')}${spec.unit ? ` ${spec.unit}` : ''} (a typo? the limits are in anim/pose-fields.json)`;
       if (spec.type === 'number' && !isNumber(v)) bad(at, `expected a number, got ${describe(v)}`);
+      else if (spec.type === 'number' && outside(v)) bad(at, `${v} is ${sane}`);
       else if (spec.type === 'pair' && !(Array.isArray(v) && v.length === 2 && v.every(isNumber))) bad(at, `expected [x, y] numbers, got ${JSON.stringify(v)}`);
+      else if (spec.type === 'pair' && v.some(outside)) bad(at, `${JSON.stringify(v)} is ${sane}`);
       else if (spec.type === 'string') {
         if (typeof v !== 'string') bad(at, `expected a drawing name, got ${describe(v)}`);
         else if (!ctx.draws.has(v)) bad(at, `unknown drawing ${JSON.stringify(v)} (known: ${[...ctx.draws].join(', ')})`);

@@ -11,6 +11,7 @@
 
 import { SpriteRenderer, SPRITE, POSES } from './sprite.js';
 import { ACTS, NEUTRAL, Player } from './acting.js';
+import { FIELDS } from './anim/tables.js';
 import { sleep, rand, pick, clamp, lerp, ease, tween, reducedMotion, today, frameIn } from './util.js';
 
 const ON_TWOS = 1000 / 12;
@@ -37,7 +38,7 @@ const SPUN = new Set(['held', 'fly', 'down']);
 const UPLINK_DAY = 'capri.uplinkDay'; // the last day she sent the red light up
 
 const GREEN = [0.21, 1, 0.48];
-const INK = [0.08, 0.06, 0.11];
+const INK = FIELDS.table.render.sil.default; // the flat colour of a silhouette flash, and her ink
 const RED = [1, 0.13, 0.32];
 
 export class Capri {
@@ -81,12 +82,7 @@ export class Capri {
     this.refuseUntil = 0; // thrown once too often: she won't let you pick her up before then
     this.fondness = 0;    // how close she is to you, 0 to 4 (bond.js stages)
 
-    this.p = {
-      seed: 0, boil: 0.9, hair: 0, head: 0, mane: 0, armL: 0, armR: 0, longL: 1, longR: 1, sit: 0, kickL: 0, kickR: 0,
-      smear: [0, 0], echo: [0, 0],
-      glitch: 0, glitchSeed: 0, split: 0, collapse: 0, dissolve: 0, sparkle: 1, grade: 1,
-      sil: INK, silAmount: 0, misreg: [-2.6, 2.2], alpha: 1, draw: null,
-    };
+    this.p = FIELDS.initialState(); // what the sprite is given each frame (anim/pose-fields.json)
     this.bob = 0;
     this.tilt = 0;
     this.sx = 1;
@@ -582,17 +578,7 @@ export class Capri {
     const own = this.act && !this.act.player.act.keeps;
     p.draw = this.override ? null : (own ? act?.draw ?? this.act.player.act.draw : base.draw ?? this.base.act.draw) || null;
 
-    p.head = pose.head;
-    p.mane = pose.mane;
-    p.hair = pose.hair;
-    p.armL = pose.armL;
-    p.armR = pose.armR;
-    p.longL = pose.longL;
-    p.longR = pose.longR;
-    p.kickL = pose.kickL;
-    p.kickR = pose.kickR;
-    p.smear = pose.smear;
-    p.echo = pose.echo;
+    for (const field of FIELDS.SPRITE_FIELDS) p[field] = pose[field];
     // on a ledge she stays seated: no lifting off it, no sinking through it
     const bob = this.stance === 'sit' ? clamp(pose.bob, -3, 2) : pose.bob;
     const spun = SPUN.has(this.stance);

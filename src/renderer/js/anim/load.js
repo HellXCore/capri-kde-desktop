@@ -13,7 +13,7 @@ import { actFromData, PackError, validateAct } from './validate.js';
 
 // A JSON import is strict about the type the server names (application/json). If the file server
 // ever names it wrong, a plain fetch reads the same file: the app's CSP allows it (connect-src).
-async function defaultImportJson(url) {
+export async function readJson(url) {
   try {
     return (await import(url, { with: { type: 'json' } })).default;
   } catch (err) {
@@ -24,7 +24,7 @@ async function defaultImportJson(url) {
   }
 }
 
-export async function loadPack(dir, { draws, importJson = defaultImportJson } = {}) {
+export async function loadPack(dir, { draws, importJson = readJson } = {}) {
   const here = (rel) => new URL(rel, dir).href;
   const [pack, cueTable, fieldTable] = await Promise.all([
     importJson(here('pack.json')),

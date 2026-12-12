@@ -6,8 +6,10 @@ both arms can be animated. The canvas is widened so the mirrored hand fits.
 
     python tools/build-sprite.py [--preview out.png]
 
-Needs Pillow. Keep the masks below in sync with src/renderer/js/sprite.js.
+Needs Pillow. The measurements (canvas, mirror line, the arms' regions) are read from
+src/renderer/anim/rig.json, the file the shader and sprite.js read too, so they cannot drift apart.
 """
+import json
 import sys
 from pathlib import Path
 from PIL import Image
@@ -15,24 +17,28 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'assets' / 'capri' / 'capri-cutout.png'
 OUT = ROOT / 'assets' / 'capri' / 'capri-full.png'
-WIDTH = 240     # room for the mirrored hand
-MIRROR = 234    # x' = MIRROR - x puts the left shoulder (98, 168) on the right one
+RIG = json.loads((ROOT / 'src' / 'renderer' / 'anim' / 'rig.json').read_text())
+WIDTH = RIG['sprite']['width']      # room for the mirrored hand
+MIRROR = RIG['landmarks']['mirror']  # x' = MIRROR - x puts the left shoulder on the right one
+SHOULDER_X = RIG['landmarks']['shoulderL'][0]
+HANGING = RIG['cutout']['hangingArm']
+ARM = RIG['armRegion']
 
 
 def hanging_arm(x, y):
-    if y < 168 or y > 292:
+    if y < HANGING['yMin'] or y > HANGING['yMax']:
         return False
-    if x < 128 + max(0, y - 190) * 0.2:   # the leg next to it stays
+    if x < HANGING['legX'] + max(0, y - HANGING['legFrom']) * HANGING['legSlope']:   # the leg next to it stays
         return False
-    return not (y < 195 and x > 160)      # nor the hair spike at x~178
+    return not (y < HANGING['spikeY'] and x > HANGING['spikeX'])      # nor the hair spike at x~178
 
 
 def reaching_arm(x, y):
     """The arm on the left of the cut-out (same rule as armL() in the shader)."""
-    if x > 101 or y > 234:
+    if x > ARM['maxX'] or y > ARM['maxY']:
         return False
-    top = 159 + (98 - x) * 0.5
-    bot = 234 if x < 50 else 178 + (98 - x) * 0.62
+    top = ARM['top']['y0'] + (SHOULDER_X - x) * ARM['top']['slope']
+    bot = ARM['bottom']['flat'] if x < ARM['bottom']['x0'] else ARM['bottom']['y0'] + (SHOULDER_X - x) * ARM['bottom']['slope']
     return top <= y <= bot
 
 

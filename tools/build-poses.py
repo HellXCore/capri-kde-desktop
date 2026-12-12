@@ -14,20 +14,26 @@ its edges crawl at her usual size.
 
     python tools/build-poses.py hip=hip.png lie=lie.png lean=lean.png
 
-prints each drawing's rect and face in sprite pixels: keep POSES in src/renderer/js/sprite.js in
-sync with it. Needs Pillow and numpy.
+prints each drawing's rect and face in sprite pixels. With --write it also puts them into
+src/renderer/anim/rig.json (the file sprite.js reads), keeping each pose's mane and sway, which are
+set by hand: a pose that is not in rig.json yet needs its mane and sway added there by hand.
+Needs Pillow and numpy.
 """
+import json
 import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-ASSETS = Path(__file__).resolve().parent.parent / 'assets' / 'capri'
+ROOT = Path(__file__).resolve().parent.parent
+ASSETS = ROOT / 'assets' / 'capri'
+RIG_FILE = ROOT / 'src' / 'renderer' / 'anim' / 'rig.json'
+RIG = json.loads(RIG_FILE.read_text())
 CUTOUT = ASSETS / 'capri-cutout.png'
-FEET = (128, 418)    # the cut-out's feet (SPRITE.feet)
-FACE = (120, 132)    # about where the cut-out's face is
-HIP = 232            # where she sits on a ledge (SPRITE.hip)
+FEET = tuple(RIG['landmarks']['feet'])      # the cut-out's feet (SPRITE.feet)
+FACE = tuple(RIG['poseBuild']['face'])      # about where the cut-out's face is
+HIP = RIG['landmarks']['hip']               # where she sits on a ledge (SPRITE.hip)
 D0, D1 = 70.0, 150.0  # distance from the key colour: below D0 it's background, above D1 it's her
 
 # how each drawing sits in sprite space (see above); `mid` is where the middle of a ledge drawing goes
@@ -91,8 +97,29 @@ def eyes(im):
     return left, right
 
 
+def dump(value, indent=0):
+    """rig.json's layout: objects one entry per line, lists of numbers on one line."""
+    pad = '  ' * indent
+    if isinstance(value, dict):
+        rows = [f'{pad}  {json.dumps(k)}: {dump(v, indent + 1)}' for k, v in value.items()]
+        return '{\n' + ',\n'.join(rows) + f'\n{pad}}}'
+    if isinstance(value, list) and all(isinstance(v, (int, float)) for v in value):
+        return '[' + ', '.join(json.dumps(v) for v in value) + ']'
+    return json.dumps(value, ensure_ascii=False)
+
+
+def update_rig(rig, built):
+    """rig with each built pose's rect and face replaced (mane, sway and notes stay)."""
+    poses = rig['poses']
+    for name, found in built.items():
+        poses[name] = {**{k: v for k, v in poses.get(name, {}).items() if k not in found}, **found}
+        poses[name] = {k: poses[name][k] for k in ('note', 'rect', 'face', 'mane', 'sway') if k in poses[name]}
+    return rig
+
+
 def main():
-    args = dict(a.split('=', 1) for a in sys.argv[1:])
+    args = dict(a.split('=', 1) for a in sys.argv[1:] if '=' in a)
+    built = {}
     ref = classes(Image.open(CUTOUT).convert('RGBA'))
     apart = {}  # her eyes apart, in sprite px
     scale = {}  # sprite px per picture px
@@ -114,7 +141,11 @@ def main():
         w, h = im.width * k, im.height * k
         im = recolour(im.resize((round(w), round(h)), Image.LANCZOS), ref)
         im.save(ASSETS / f'pose-{name}.png', optimize=True)
+        built[name] = {'rect': [round(x0, 1), round(y0, 1), round(w, 1), round(h, 1)], 'face': [round(x0 + ex * k), round(y0 + ey * k)]}
         print(f"{name}: rect [{x0:.1f}, {y0:.1f}, {w:.1f}, {h:.1f}], face [{x0 + ex * k:.0f}, {y0 + ey * k:.0f}], eyes {span * k:.1f} apart")
+    if '--write' in sys.argv:
+        RIG_FILE.write_text(dump(update_rig(RIG, built)) + '\n')
+        print(f'wrote {RIG_FILE}')
 
 
 if __name__ == '__main__':

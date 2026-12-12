@@ -60,10 +60,10 @@ test('cues.json and capri.js agree on the cues she can perform', () => {
   assert.deepEqual(listed('sky'), handled('skyCue'));
 });
 
-test('the schema file is the one the tables build', async () => {
-  const want = await buildSchema();
-  const have = fs.readFileSync(path.join(anim, 'schema', 'act.schema.json'), 'utf8');
-  assert.equal(have, want, 'out of date: npm run schema:update');
+test('the generated files are the ones the tables build', async () => {
+  for (const [name, want] of Object.entries(await buildSchema())) {
+    assert.equal(fs.readFileSync(path.join(anim, name), 'utf8'), want, `${name} is out of date: npm run schema:update`);
+  }
 });
 
 test('what the checks refuse', async () => {

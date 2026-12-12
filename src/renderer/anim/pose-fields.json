@@ -1,80 +1,363 @@
 {
+  "schema": 2,
   "fields": {
     "head": {
       "type": "number",
-      "doc": "Head tilt, radians, sprite space."
+      "role": "pose",
+      "default": 0,
+      "target": "sprite",
+      "unit": "rad",
+      "range": [
+        -1.5,
+        1.5
+      ],
+      "mirror": "lean",
+      "uniform": "uHead",
+      "doc": "Head tilt, radians, sprite space; mirrored with the act's lean."
     },
     "mane": {
       "type": "number",
+      "role": "pose",
+      "default": 0,
+      "target": "sprite",
+      "range": [
+        -1.5,
+        3
+      ],
+      "uniform": "uMane",
       "doc": "Mane flare: positive bristles, negative settles."
     },
     "hair": {
       "type": "number",
+      "role": "pose",
+      "default": 0,
+      "target": "sprite",
+      "unit": "px",
+      "range": [
+        -30,
+        30
+      ],
+      "uniform": "uHair",
       "doc": "Mane sway, in pixels."
     },
     "tilt": {
       "type": "number",
-      "doc": "Whole-body lean, degrees, on screen."
+      "role": "pose",
+      "default": 0,
+      "target": "body",
+      "unit": "deg",
+      "range": [
+        -45,
+        45
+      ],
+      "mirror": "dir",
+      "doc": "Whole-body lean, degrees, on screen; mirrored with the act's direction."
     },
     "bob": {
       "type": "number",
+      "role": "pose",
+      "default": 0,
+      "target": "body",
+      "unit": "px",
+      "range": [
+        -150,
+        150
+      ],
       "doc": "Vertical offset, in pixels; negative is up."
     },
     "sx": {
       "type": "number",
+      "role": "pose",
+      "default": 1,
+      "target": "body",
+      "range": [
+        -3,
+        3
+      ],
       "doc": "Horizontal squash and stretch; a negative value mirrors her."
     },
     "sy": {
       "type": "number",
+      "role": "pose",
+      "default": 1,
+      "target": "body",
+      "range": [
+        0.1,
+        3
+      ],
       "doc": "Vertical squash and stretch."
-    },
-    "arms": {
-      "type": "number",
-      "doc": "Both arms, radians; positive raises them."
     },
     "armL": {
       "type": "number",
+      "role": "pose",
+      "default": 0,
+      "target": "sprite",
+      "unit": "rad",
+      "range": [
+        -3.3,
+        3.3
+      ],
+      "uniform": "uArmL",
       "doc": "Left arm, radians; positive raises it."
     },
     "armR": {
       "type": "number",
+      "role": "pose",
+      "default": 0,
+      "target": "sprite",
+      "unit": "rad",
+      "range": [
+        -3.3,
+        3.3
+      ],
+      "uniform": "uArmR",
       "doc": "Right arm, radians; positive raises it."
-    },
-    "reach": {
-      "type": "number",
-      "doc": "In directional acts: the arm on the side the act aims at, times the act's reach."
-    },
-    "long": {
-      "type": "number",
-      "doc": "That same arm drawn longer than it is; 1 is as drawn."
     },
     "longL": {
       "type": "number",
+      "role": "pose",
+      "default": 1,
+      "target": "sprite",
+      "range": [
+        0.2,
+        4
+      ],
+      "uniform": "uLongL",
       "doc": "Left arm drawn longer than it is; 1 is as drawn."
     },
     "longR": {
       "type": "number",
+      "role": "pose",
+      "default": 1,
+      "target": "sprite",
+      "range": [
+        0.2,
+        4
+      ],
+      "uniform": "uLongR",
       "doc": "Right arm drawn longer than it is; 1 is as drawn."
     },
     "smear": {
       "type": "pair",
-      "doc": "[x, y] trail of head multiples, in pixels."
+      "role": "pose",
+      "default": [
+        0,
+        0
+      ],
+      "target": "sprite",
+      "unit": "px",
+      "range": [
+        -80,
+        80
+      ],
+      "mirror": "leanX",
+      "uniform": "uSmear",
+      "doc": "[x, y] trail of head multiples, in pixels; x is mirrored with the act's lean."
     },
     "echo": {
       "type": "pair",
-      "doc": "[x, y] green and red afterimages, in pixels."
+      "role": "pose",
+      "default": [
+        0,
+        0
+      ],
+      "target": "sprite",
+      "unit": "px",
+      "range": [
+        -80,
+        80
+      ],
+      "mirror": "leanX",
+      "uniform": "uEcho",
+      "doc": "[x, y] green and red afterimages, in pixels; x is mirrored with the act's lean."
     },
     "kickL": {
       "type": "number",
+      "role": "pose",
+      "default": 0,
+      "target": "sprite",
+      "unit": "rad",
+      "range": [
+        -1.6,
+        1.6
+      ],
+      "uniform": "uKickL",
       "doc": "Left lower leg swinging outward, radians (when she sits)."
     },
     "kickR": {
       "type": "number",
+      "role": "pose",
+      "default": 0,
+      "target": "sprite",
+      "unit": "rad",
+      "range": [
+        -1.6,
+        1.6
+      ],
+      "uniform": "uKickR",
       "doc": "Right lower leg swinging outward, radians (when she sits)."
+    },
+    "arms": {
+      "type": "number",
+      "role": "alias",
+      "unit": "rad",
+      "range": [
+        -3.3,
+        3.3
+      ],
+      "expands": {
+        "kind": "both",
+        "to": [
+          "armL",
+          "armR"
+        ]
+      },
+      "doc": "Both arms, radians; positive raises them. Spelled out as armL and armR."
+    },
+    "reach": {
+      "type": "number",
+      "role": "alias",
+      "unit": "rad",
+      "range": [
+        -3.3,
+        3.3
+      ],
+      "expands": {
+        "kind": "aimed",
+        "left": "armL",
+        "right": "armR",
+        "scale": "reach"
+      },
+      "doc": "In directional acts: the arm on the side the act aims at, times the act's reach (which can follow a moving target)."
+    },
+    "long": {
+      "type": "number",
+      "role": "alias",
+      "range": [
+        0.2,
+        4
+      ],
+      "expands": {
+        "kind": "aimed",
+        "left": "longL",
+        "right": "longR"
+      },
+      "doc": "That same arm drawn longer than it is; 1 is as drawn."
     },
     "draw": {
       "type": "string",
-      "doc": "Which of her pose drawings (sprite.js POSES) this drawing is done on, instead of the rigged cut-out."
+      "role": "drawing",
+      "doc": "Which of her pose drawings (rig.json poses) this drawing is done on, instead of the rigged cut-out."
     }
-  }
+  },
+  "render": {
+    "seed": {
+      "type": "number",
+      "default": 0,
+      "uniform": "uSeed",
+      "doc": "Random seed of the drawing on screen, new for every drawing, so the line boils."
+    },
+    "boil": {
+      "type": "number",
+      "default": 0.9,
+      "uniform": "uBoil",
+      "doc": "How much the line boils, in pixels."
+    },
+    "sit": {
+      "type": "number",
+      "default": 0,
+      "uniform": "uSit",
+      "doc": "0 standing, 1 sitting: the thighs shrink and the lower legs ride up."
+    },
+    "glitch": {
+      "type": "number",
+      "default": 0,
+      "uniform": "uGlitch",
+      "doc": "Strength of the glitch bands, 0 to 1."
+    },
+    "glitchSeed": {
+      "type": "number",
+      "default": 0,
+      "uniform": "uGlitchSeed",
+      "doc": "Which glitch bands."
+    },
+    "split": {
+      "type": "number",
+      "default": 0,
+      "uniform": "uSplit",
+      "doc": "Red and blue copies pulled apart, in pixels."
+    },
+    "collapse": {
+      "type": "number",
+      "default": 0,
+      "uniform": "uCollapse",
+      "doc": "She folds in on herself, 0 to 1."
+    },
+    "dissolve": {
+      "type": "number",
+      "default": 0,
+      "uniform": "uDissolve",
+      "doc": "She breaks into blocks and fades, 0 to 1."
+    },
+    "sparkle": {
+      "type": "number",
+      "default": 1,
+      "uniform": "uSparkle",
+      "doc": "The stars in her reds, 0 to 1."
+    },
+    "grade": {
+      "type": "number",
+      "default": 1,
+      "uniform": "uGrade",
+      "doc": "How far her colours are pulled toward the show's, 0 to 1."
+    },
+    "sil": {
+      "type": "vec3",
+      "default": [
+        0.08,
+        0.06,
+        0.11
+      ],
+      "doc": "The flat colour of a silhouette flash."
+    },
+    "silAmount": {
+      "type": "number",
+      "default": 0,
+      "doc": "How much of her is that flat colour, 0 to 1."
+    },
+    "misreg": {
+      "type": "pair",
+      "default": [
+        -2.6,
+        2.2
+      ],
+      "uniform": "uMisreg",
+      "doc": "[x, y] offset of the violet misregistration rim, in pixels."
+    },
+    "alpha": {
+      "type": "number",
+      "default": 1,
+      "uniform": "uAlpha",
+      "doc": "How opaque she is, 0 to 1."
+    }
+  },
+  "extraUniforms": [
+    {
+      "name": "uSil",
+      "type": "vec4",
+      "from": [
+        "sil",
+        "silAmount"
+      ]
+    },
+    {
+      "name": "uRim",
+      "type": "vec3",
+      "value": [
+        0.48,
+        0.24,
+        1.0
+      ]
+    }
+  ]
 }

@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "note": ["Her rig: where things are on the cut-out (assets/capri/capri-full.png), in sprite pixels. The shader, sprite.js and the art tools (tools/*.py) all read this file, so a landmark is written down once.", "The numbers describe the shipped cut-out; a skin that draws her differently brings its own rig.json."],
+  "sprite": {
+    "width": 240,
+    "height": 420,
+    "pad": 64
+  },
+  "landmarks": {
+    "head": [116, 132],
+    "feet": [128, 418],
+    "hip": 232,
+    "knee": 305,
+    "neck": [118, 152],
+    "mane": [116, 92],
+    "face": [124, 132],
+    "axis": 118,
+    "shoulderL": [98, 168],
+    "hand": [24, 212],
+    "mirror": 234,
+    "kneeLX": 106,
+    "kneeRX": 142
+  },
+  "armDir": [-0.85954, 0.51108],
+  "armRegion": {
+    "note": "The reaching arm on the left of the cut-out, between the hair spike above it and the hip below: x <= maxX, y <= maxY, between the line top and the line bottom. The right arm is it mirrored around x = mirror / 2.",
+    "maxX": 101,
+    "maxY": 234,
+    "top": {
+      "y0": 159,
+      "slope": 0.5
+    },
+    "bottom": {
+      "x0": 50,
+      "flat": 234,
+      "y0": 178,
+      "slope": 0.62
+    }
+  },
+  "legSplit": {
+    "note": "The line between the lower legs leans with the stance.",
+    "x": 117,
+    "from": 300,
+    "slope": 0.15
+  },
+  "cutout": {
+    "note": "Only for tools/build-sprite.py: the hanging arm of the original cut-out, which is removed.",
+    "hangingArm": {
+      "yMin": 168,
+      "yMax": 292,
+      "legX": 128,
+      "legFrom": 190,
+      "legSlope": 0.2,
+      "spikeY": 195,
+      "spikeX": 160
+    }
+  },
+  "poseBuild": {
+    "note": "Only for tools/build-poses.py: about where the cut-out's face is.",
+    "face": [120, 132]
+  },
+  "poses": {
+    "hip": {
+      "rect": [34.3, 36.1, 175.3, 381.9],
+      "face": [120, 132],
+      "mane": [120, 95, 100, 75],
+      "sway": [150, 40]
+    },
+    "lie": {
+      "rect": [-57.3, 68.1, 354.6, 166.9],
+      "face": [203, 182],
+      "mane": [215, 140, 100, 75],
+      "sway": [200, 110]
+    },
+    "lean": {
+      "note": "lying down, halfway",
+      "rect": [-59.5, 64.6, 359.0, 170.4],
+      "face": [205, 164],
+      "mane": [215, 135, 100, 75],
+      "sway": [195, 110]
+    }
+  }
+}

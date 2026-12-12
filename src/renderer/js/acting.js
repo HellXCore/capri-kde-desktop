@@ -21,15 +21,14 @@
 // own or `keeps` the one underneath (it only moves her mane).
 // Directional acts are drawn leaning to screen-right; played with dir -1 they're mirrored.
 
+import { resolvePose } from './anim/fields.js';
 import { loadPack } from './anim/load.js';
+import { FIELDS } from './anim/tables.js';
 import { POSES } from './sprite.js';
 
 export const SHEET_FPS = 12;
 
-export const NEUTRAL = {
-  head: 0, mane: 0, hair: 0, tilt: 0, bob: 0, sx: 1, sy: 1, armL: 0, armR: 0, longL: 1, longR: 1,
-  smear: [0, 0], echo: [0, 0], kickL: 0, kickR: 0,
-};
+export const NEUTRAL = FIELDS.NEUTRAL; // from anim/pose-fields.json
 
 // The acts are data: one JSON file per act in anim/packs/core/acts/, listed in that pack's pack.json,
 // checked against the tables beside it (anim/pose-fields.json, anim/cues.json) when this module
@@ -73,27 +72,7 @@ export class Player {
   // Turn a drawing into plain fields: mirror it toward the act's direction (`facing` maps
   // screen to sprite space) and spell out arms / reach as armL / armR.
   resolve(pose, facing) {
-    const out = { ...pose };
     const lean = this.act.directional && this.dir ? this.dir * facing : 0;
-    if (lean) {
-      if (pose.head !== undefined) out.head = pose.head * lean;
-      if (pose.tilt !== undefined) out.tilt = pose.tilt * this.dir;
-      if (pose.smear) out.smear = [pose.smear[0] * lean, pose.smear[1]];
-      if (pose.echo) out.echo = [pose.echo[0] * lean, pose.echo[1]];
-    }
-    if (pose.arms !== undefined) {
-      out.armL = pose.arms;
-      out.armR = pose.arms;
-    }
-    if (pose.reach !== undefined) {
-      // the left arm of the sprite points to sprite-left; reach can follow a moving target
-      const scale = typeof this.reach === 'function' ? this.reach() : this.reach;
-      out[lean < 0 ? 'armL' : 'armR'] = pose.reach * scale;
-    }
-    if (pose.long !== undefined) out[lean < 0 ? 'longL' : 'longR'] = pose.long;
-    delete out.arms;
-    delete out.reach;
-    delete out.long;
-    return out;
+    return resolvePose(FIELDS, pose, { lean, dir: this.dir, reach: this.reach });
   }
 }

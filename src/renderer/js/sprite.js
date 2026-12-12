@@ -5,6 +5,8 @@
 // Her pose drawings (POSES: hand on hip, lying on a ledge) are swapped in for the cut-out's texture
 // now and then. They aren't rigged, only their mane moves; everything else is done to them the same way.
 
+import { FIELDS, RIG } from './anim/tables.js';
+
 const VERT = `
 attribute vec2 aPos;
 uniform vec2 uView;
@@ -28,45 +30,12 @@ uniform vec2 uFaceP;  // a pose drawing's face, the middle and half size of its 
 uniform vec2 uManeP;
 uniform vec2 uManeR;
 uniform vec2 uSway;   // and the height where its mane stops swaying and where it sways the most
-uniform float uSeed;
-uniform float uBoil;
-uniform float uHair;
-uniform float uHead;
-uniform float uMane;
-uniform float uArmL;
-uniform float uArmR;
-uniform float uLongL;
-uniform float uLongR;
-uniform float uSit;
-uniform float uKickL;
-uniform float uKickR;
-uniform vec2 uSmear;
-uniform vec2 uEcho;
-uniform float uGlitch;
-uniform float uGlitchSeed;
-uniform float uSplit;
-uniform float uCollapse;
-uniform float uDissolve;
-uniform float uSparkle;
-uniform float uGrade;
-uniform vec4 uSil;
-uniform vec2 uMisreg;
-uniform vec3 uRim;
-uniform float uAlpha;
+// the ones that come from pose fields (anim/pose-fields.json)
+${FIELDS.glslDeclarations()}
 uniform float uPx; // sprite pixels per screen pixel
 
-// landmarks, in sprite pixels (capri-full.png is 240x420, see tools/build-sprite.py)
-const vec2 NECK = vec2(118.0, 152.0);   // the head tilts around this
-const vec2 SHOULDER_L = vec2(98.0, 168.0);
-const float MIRROR = 234.0;             // the right arm is the left one flipped around x = 117
-const vec2 SHOULDER_R = vec2(136.0, 168.0);
-const vec2 MANE = vec2(116.0, 92.0);    // middle of the mane, it flares out from here
-const vec2 FACE = vec2(124.0, 132.0);   // her mask, kept rigid when the mane flares
-const float AXIS = 118.0;
-const float HIP = 232.0;                // bottom of the torso
-const float KNEE = 305.0;               // both knees sit around here
-const float KNEE_LX = 106.0;
-const float KNEE_RX = 142.0;
+// landmarks, in sprite pixels (anim/rig.json: capri-full.png is 240x420, see tools/build-sprite.py)
+${RIG.glslLandmarks}
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -141,7 +110,7 @@ vec4 cel(vec2 s) {
 }
 
 // Lower legs, in source pixels; the line between them leans with the stance.
-float legSep(float y) { return 117.0 + max(0.0, y - 300.0) * 0.15; }
+float legSep(float y) { return LEG_SPLIT_X + max(0.0, y - LEG_SPLIT_FROM) * LEG_SPLIT_K; }
 float legL(vec2 s) { return step(KNEE - 6.0, s.y) * (1.0 - step(legSep(s.y), s.x)); }
 float legR(vec2 s) { return step(KNEE - 6.0, s.y) * step(legSep(s.y), s.x); }
 
@@ -160,9 +129,9 @@ vec2 unsit(vec2 q) {
 // The reaching arm, on the left of the cut-out, between the hair spike above it and the hip
 // below. The right arm is this same drawing mirrored (the original hanging one was removed).
 float armL(vec2 s) {
-  if (s.x > 101.0 || s.y > 234.0) return 0.0;
-  float top = 159.0 + (98.0 - s.x) * 0.5;
-  float bot = s.x < 50.0 ? 234.0 : 178.0 + (98.0 - s.x) * 0.62;
+  if (s.x > ARM_MAX_X || s.y > ARM_MAX_Y) return 0.0;
+  float top = ARM_TOP_Y0 + (SHOULDER_L.x - s.x) * ARM_TOP_K;
+  float bot = s.x < ARM_BOT_X0 ? ARM_BOT_FLAT : ARM_BOT_Y0 + (SHOULDER_L.x - s.x) * ARM_BOT_K;
   return step(top, s.y) * step(s.y, bot);
 }
 
@@ -171,7 +140,6 @@ vec2 mirrorArm(vec2 s) { return vec2(MIRROR - s.x, s.y); }
 // An arm drawn longer than it is (anime exaggeration, so a reach reads past the mane):
 // stretched along its length only, from the shoulder, so it stays as thin. In the left arm's
 // rest frame, which is where both arms are looked up.
-const vec2 ARM_DIR = vec2(-0.85954, 0.51108); // shoulder to hand at rest
 vec2 stretchArm(vec2 s, float k) {
   if (k == 1.0) return s;
   vec2 v = s - SHOULDER_L;
@@ -337,40 +305,24 @@ void main() {
   gl_FragColor = vec4(col, a) * uAlpha;
 }`;
 
+// the drawing's and the view's uniforms (the pose fields' come from the table, see FIELDS)
 const UNIFORMS = [
-  'uView', 'uPad', 'uTex', 'uOrigin', 'uSize', 'uPose', 'uFaceP', 'uManeP', 'uManeR', 'uSway', 'uSeed', 'uBoil', 'uHair', 'uHead', 'uMane', 'uArmL', 'uArmR', 'uLongL', 'uLongR',
-  'uSit', 'uKickL', 'uKickR',
-  'uSmear', 'uEcho', 'uGlitch', 'uGlitchSeed',
-  'uSplit', 'uCollapse', 'uDissolve', 'uSparkle', 'uGrade', 'uSil', 'uMisreg', 'uRim', 'uAlpha', 'uPx',
+  'uView', 'uPad', 'uTex', 'uOrigin', 'uSize', 'uPose', 'uFaceP', 'uManeP', 'uManeR', 'uSway', 'uPx',
+  ...FIELDS.uniforms.map((u) => u.name),
 ];
 
-export const SPRITE = {
-  width: 240, height: 420, pad: 64, // pad: room around her for the lying drawings (POSES) and her mane
-  head: { x: 116, y: 132 },
-  feet: { x: 128, y: 418 },
-  hip: 232, // where she sits
-  // the reaching arm, as in the shader; the right arm is it mirrored around x = mirror / 2
-  shoulder: { x: 98, y: 168 },
-  hand: { x: 24, y: 212 },
-  mirror: 234,
-  armL(x, y) {
-    if (x > 101 || y > 234) return false;
-    const top = 159 + (98 - x) * 0.5;
-    const bot = x < 50 ? 234 : 178 + (98 - x) * 0.62;
-    return y >= top && y <= bot;
-  },
-};
+// Her measurements, and her pose drawings, from anim/rig.json (see js/anim/rig.js).
+// (the shader's source and the uniform names it looks up, for the tests that check the two agree)
+export const SHADER = { vert: VERT, frag: FRAG, uniforms: UNIFORMS };
 
-// Her pose drawings (tools/build-poses.py makes them and prints rect and face), in sprite px:
+export const SPRITE = RIG.SPRITE;
+
+// Her pose drawings (anim/rig.json; tools/build-poses.py makes them and writes rect and face), in sprite px:
 //   rect  where the drawing goes: x, y, width, height (standing ones share her feet, lying ones her seat)
 //   face  her face on it (speech and the like follow it)
 //   mane  the middle of her mane, and how far it reaches either way (nothing outside sways)
 //   sway  the height where her mane stops swaying (just above her body), and where it sways the most
-export const POSES = {
-  hip: { rect: [34.3, 36.1, 175.3, 381.9], face: [120, 132], mane: [120, 95, 100, 75], sway: [150, 40] },
-  lie: { rect: [-57.3, 68.1, 354.6, 166.9], face: [203, 182], mane: [215, 140, 100, 75], sway: [200, 110] },
-  lean: { rect: [-59.5, 64.6, 359.0, 170.4], face: [205, 164], mane: [215, 135, 100, 75], sway: [195, 110] }, // lying down, halfway
-};
+export const POSES = RIG.POSES;
 
 export class SpriteRenderer {
   // image: the cut-out; poses: { name: image } for POSES
@@ -482,31 +434,7 @@ export class SpriteRenderer {
     const { gl, u } = this;
     gl.clear(gl.COLOR_BUFFER_BIT);
     this.use(s.draw || 'rig');
-    gl.uniform1f(u.uSeed, s.seed);
-    gl.uniform1f(u.uBoil, s.boil);
-    gl.uniform1f(u.uHair, s.hair);
-    gl.uniform1f(u.uHead, s.head);
-    gl.uniform1f(u.uMane, s.mane);
-    gl.uniform1f(u.uArmL, s.armL);
-    gl.uniform1f(u.uArmR, s.armR);
-    gl.uniform1f(u.uLongL, s.longL);
-    gl.uniform1f(u.uLongR, s.longR);
-    gl.uniform1f(u.uSit, s.sit);
-    gl.uniform1f(u.uKickL, s.kickL);
-    gl.uniform1f(u.uKickR, s.kickR);
-    gl.uniform2f(u.uSmear, s.smear[0], s.smear[1]);
-    gl.uniform2f(u.uEcho, s.echo[0], s.echo[1]);
-    gl.uniform1f(u.uGlitch, s.glitch);
-    gl.uniform1f(u.uGlitchSeed, s.glitchSeed);
-    gl.uniform1f(u.uSplit, s.split);
-    gl.uniform1f(u.uCollapse, s.collapse);
-    gl.uniform1f(u.uDissolve, s.dissolve);
-    gl.uniform1f(u.uSparkle, s.sparkle);
-    gl.uniform1f(u.uGrade, s.grade);
-    gl.uniform4f(u.uSil, s.sil[0], s.sil[1], s.sil[2], s.silAmount);
-    gl.uniform2f(u.uMisreg, s.misreg[0], s.misreg[1]);
-    gl.uniform3f(u.uRim, 0.48, 0.24, 1.0);
-    gl.uniform1f(u.uAlpha, s.alpha);
+    for (const up of FIELDS.uploaders) up.set(gl, u[up.name], s);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }

@@ -106,85 +106,121 @@
           "properties": {
             "head": {
               "type": "number",
-              "description": "Head tilt, radians, sprite space."
+              "minimum": -1.5,
+              "maximum": 1.5,
+              "description": "Head tilt, radians, sprite space; mirrored with the act's lean. (rad)"
             },
             "mane": {
               "type": "number",
+              "minimum": -1.5,
+              "maximum": 3,
               "description": "Mane flare: positive bristles, negative settles."
             },
             "hair": {
               "type": "number",
-              "description": "Mane sway, in pixels."
+              "minimum": -30,
+              "maximum": 30,
+              "description": "Mane sway, in pixels. (px)"
             },
             "tilt": {
               "type": "number",
-              "description": "Whole-body lean, degrees, on screen."
+              "minimum": -45,
+              "maximum": 45,
+              "description": "Whole-body lean, degrees, on screen; mirrored with the act's direction. (deg)"
             },
             "bob": {
               "type": "number",
-              "description": "Vertical offset, in pixels; negative is up."
+              "minimum": -150,
+              "maximum": 150,
+              "description": "Vertical offset, in pixels; negative is up. (px)"
             },
             "sx": {
               "type": "number",
+              "minimum": -3,
+              "maximum": 3,
               "description": "Horizontal squash and stretch; a negative value mirrors her."
             },
             "sy": {
               "type": "number",
+              "minimum": 0.1,
+              "maximum": 3,
               "description": "Vertical squash and stretch."
-            },
-            "arms": {
-              "type": "number",
-              "description": "Both arms, radians; positive raises them."
             },
             "armL": {
               "type": "number",
-              "description": "Left arm, radians; positive raises it."
+              "minimum": -3.3,
+              "maximum": 3.3,
+              "description": "Left arm, radians; positive raises it. (rad)"
             },
             "armR": {
               "type": "number",
-              "description": "Right arm, radians; positive raises it."
-            },
-            "reach": {
-              "type": "number",
-              "description": "In directional acts: the arm on the side the act aims at, times the act's reach."
-            },
-            "long": {
-              "type": "number",
-              "description": "That same arm drawn longer than it is; 1 is as drawn."
+              "minimum": -3.3,
+              "maximum": 3.3,
+              "description": "Right arm, radians; positive raises it. (rad)"
             },
             "longL": {
               "type": "number",
+              "minimum": 0.2,
+              "maximum": 4,
               "description": "Left arm drawn longer than it is; 1 is as drawn."
             },
             "longR": {
               "type": "number",
+              "minimum": 0.2,
+              "maximum": 4,
               "description": "Right arm drawn longer than it is; 1 is as drawn."
             },
             "smear": {
               "type": "array",
               "items": {
-                "type": "number"
+                "type": "number",
+                "minimum": -80,
+                "maximum": 80
               },
               "minItems": 2,
               "maxItems": 2,
-              "description": "[x, y] trail of head multiples, in pixels."
+              "description": "[x, y] trail of head multiples, in pixels; x is mirrored with the act's lean. (px)"
             },
             "echo": {
               "type": "array",
               "items": {
-                "type": "number"
+                "type": "number",
+                "minimum": -80,
+                "maximum": 80
               },
               "minItems": 2,
               "maxItems": 2,
-              "description": "[x, y] green and red afterimages, in pixels."
+              "description": "[x, y] green and red afterimages, in pixels; x is mirrored with the act's lean. (px)"
             },
             "kickL": {
               "type": "number",
-              "description": "Left lower leg swinging outward, radians (when she sits)."
+              "minimum": -1.6,
+              "maximum": 1.6,
+              "description": "Left lower leg swinging outward, radians (when she sits). (rad)"
             },
             "kickR": {
               "type": "number",
-              "description": "Right lower leg swinging outward, radians (when she sits)."
+              "minimum": -1.6,
+              "maximum": 1.6,
+              "description": "Right lower leg swinging outward, radians (when she sits). (rad)"
+            },
+            "arms": {
+              "type": "number",
+              "minimum": -3.3,
+              "maximum": 3.3,
+              "description": "Both arms, radians; positive raises them. Spelled out as armL and armR. (rad)"
+            },
+            "reach": {
+              "type": "number",
+              "minimum": -3.3,
+              "maximum": 3.3,
+              "description": "In directional acts: the arm on the side the act aims at, times the act's reach (which can follow a moving target). (rad)"
+            },
+            "long": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 4,
+              "description": "That same arm drawn longer than it is; 1 is as drawn."
             },
             "draw": {
               "enum": [
@@ -192,7 +228,7 @@
                 "lie",
                 "lean"
               ],
-              "description": "Which of her pose drawings (sprite.js POSES) this drawing is done on, instead of the rigged cut-out."
+              "description": "Which of her pose drawings (rig.json poses) this drawing is done on, instead of the rigged cut-out."
             }
           },
           "description": "The pose fields this drawing sets; anything left out falls back to the stance underneath."

@@ -9,8 +9,9 @@ export function buildActSchema({ fields, cues, draws }) {
   const note = { description: 'Free text for whoever edits this file; the app ignores it.', oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] };
   const poseProps = {};
   for (const [name, spec] of Object.entries(fields)) {
-    const type = { number: { type: 'number' }, pair: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, string: { enum: [...draws] } }[spec.type];
-    poseProps[name] = { ...type, description: spec.doc };
+    const bounds = spec.range ? { minimum: spec.range[0], maximum: spec.range[1] } : {};
+    const type = { number: { type: 'number', ...bounds }, pair: { type: 'array', items: { type: 'number', ...bounds }, minItems: 2, maxItems: 2 }, string: { enum: [...draws] } }[spec.type];
+    poseProps[name] = { ...type, description: `${spec.doc}${spec.unit ? ` (${spec.unit})` : ''}` };
   }
   const key = {
     type: 'object',
